@@ -1,5 +1,6 @@
 /* ==========================================================================
-   Noctelle V2 — Stardust Economy, Positive Milestones & Custom SVG Collection
+   Noctelle — Stardust Rewards, Mission Progress Recording & Collection Shop
+   Stardust & Collection are extra rewards; Mission Focus is the core loop
    ========================================================================== */
 
 import { store, todayKey } from './store.js';
@@ -7,12 +8,12 @@ import { getItemSVG } from './illustrations.js';
 import { showToast } from './ui.js';
 
 export const COMPANIONS = [
-  { id: 'cat', name: 'Lunar Cat', species: 'Cat', cost: 0, desc: 'Soft midnight feline with a curling starlight tail.' },
-  { id: 'fox', name: 'Arctic Fox', species: 'Arctic Fox', cost: 25, desc: 'Fluffy frost-white fox with twilight-tipped ears.' },
-  { id: 'bunny', name: 'Cloud Bunny', species: 'Bunny', cost: 20, desc: 'Plush moonlit bunny with gentle expressive ears.' },
-  { id: 'penguin', name: 'Aurora Penguin', species: 'Penguin', cost: 30, desc: 'Round cozy penguin that waddles happily on breaks.' },
-  { id: 'bear', name: 'Polar Bear', species: 'Polar Bear', cost: 35, desc: 'Warm sleepy polar bear cub for deep sessions.' },
-  { id: 'dragon', name: 'Moon Dragon', species: 'Moon Dragon', cost: 50, desc: 'Tiny celestial dragon with shimmering stardust wings.' },
+  { id: 'cat', name: 'Lunar Cat', species: 'Cat', gait: 'walk', cost: 0, desc: 'Soft midnight feline that walks smoothly around the rug.' },
+  { id: 'bunny', name: 'Cloud Bunny', species: 'Bunny', gait: 'hop', cost: 0, desc: 'Plush moonlit bunny that hops playfully across the room.' },
+  { id: 'fox', name: 'Arctic Fox', species: 'Arctic Fox', gait: 'walk', cost: 0, desc: 'Fluffy frost-white fox with gentle twilight ears.' },
+  { id: 'penguin', name: 'Aurora Penguin', species: 'Penguin', gait: 'waddle', cost: 0, desc: 'Cozy round penguin that waddles happily during breaks.' },
+  { id: 'bear', name: 'Polar Bear', species: 'Polar Bear', gait: 'walk', cost: 0, desc: 'Warm calm polar bear cub for long focus missions.' },
+  { id: 'dragon', name: 'Moon Dragon', species: 'Moon Dragon', gait: 'glide', cost: 0, desc: 'Tiny celestial dragon that glides softly above the rug.' },
 ];
 
 export const COLLECTION_ITEMS = [
@@ -43,6 +44,12 @@ export const MILESTONES = [
     check: (s) => (s.sessions?.length || 0) >= 1,
   },
   {
+    id: 'first_mission',
+    title: 'Mission Accomplished',
+    desc: 'Complete a full focus mission from start to finish.',
+    check: (s) => (s.missionHistory?.length || 0) >= 1,
+  },
+  {
     id: 'first_hour',
     title: 'First Hour Together',
     desc: 'Accumulate 60 minutes of peaceful focus.',
@@ -61,29 +68,12 @@ export const MILESTONES = [
     check: (s) => (s.sessions || []).some((x) => (x.durationMinutes || 0) >= 45),
   },
   {
-    id: 'weekly_rhythm',
-    title: 'Weekly Rhythm',
-    desc: 'Reach 180 minutes of focus across the past 7 days.',
-    check: (s) => {
-      const cutoff = Date.now() - 7 * 86400000;
-      const mins = (s.sessions || [])
-        .filter((x) => (x.timestamp || 0) >= cutoff)
-        .reduce((a, x) => a + (x.durationMinutes || 0), 0);
-      return mins >= 180;
-    },
-  },
-  {
     id: 'sanctuary_curator',
     title: 'Sanctuary Curator',
-    desc: 'Unlock at least 2 new companions or sanctuary items.',
-    check: (s) =>
-      (s.rewards.ownedItems?.length || 0) + (s.companion.unlockedCompanions?.length || 0) >= 6,
+    desc: 'Unlock at least 2 new sanctuary gear items.',
+    check: (s) => (s.rewards.ownedItems?.length || 0) >= 5,
   },
 ];
-
-export function xpNeededForLevel(level) {
-  return level * 100;
-}
 
 export function evaluateMilestones(state) {
   if (!Array.isArray(state.rewards.unlockedMilestones)) {
@@ -102,15 +92,15 @@ export function evaluateMilestones(state) {
 export function awardFocusSession({ sessionId, durationMinutes, mode, taskId, taskTitle, category }) {
   const state = store.get();
   if (!sessionId || state.timer.rewardedSessionIds.includes(sessionId)) {
-    return null;
+    return null; // Anti-double-reward guard
   }
 
   const cleanMins = Math.max(0, Math.round(durationMinutes * 10) / 10);
   const stardustEarned = Math.floor(cleanMins / 5);
-  const xpEarned = Math.max(5, Math.round(cleanMins * 2));
   const dateStr = todayKey();
   let dailyBonus = 0;
-  let leveledUp = false;
+  let missionCompleted = false;
+  let missionSummary = null;
   let newMilestones = [];
 
   store.update((s) => {
@@ -119,6 +109,8 @@ export function awardFocusSession({ sessionId, durationMinutes, mode, taskId, ta
       s.timer.rewardedSessionIds = s.timer.rewardedSessionIds.slice(-150);
     }
 
+    const activeMissionName = s.mission?.status === 'active' ? s.mission.name : null;
+
     s.sessions.unshift({
       id: sessionId,
       date: dateStr,
@@ -126,10 +118,10 @@ export function awardFocusSession({ sessionId, durationMinutes, mode, taskId, ta
       durationMinutes: cleanMins,
       mode,
       taskId: taskId || null,
-      taskTitle: taskTitle || 'Unassigned Focus',
-      category: category || 'General',
+      taskTitle: taskTitle || activeMissionName || 'Focus Session',
+      category: category || (activeMissionName ? 'Mission' : 'General'),
       stardustEarned,
-      xpEarned,
+      missionId: s.mission?.status === 'active' ? s.mission.id : null,
     });
 
     if (taskId) {
@@ -137,6 +129,31 @@ export function awardFocusSession({ sessionId, durationMinutes, mode, taskId, ta
       if (task) {
         task.actualMinutes = Math.round(((task.actualMinutes || 0) + cleanMins) * 10) / 10;
         task.completedSessions = (task.completedSessions || 0) + 1;
+      }
+    }
+
+    // Advance Active Mission Focus Progress (ONLY actual completed focus time — breaks & pauses excluded!)
+    if (
+      s.mission?.status === 'active' &&
+      s.mission.id &&
+      !s.mission.countedSessionIds.includes(sessionId)
+    ) {
+      s.mission.countedSessionIds.push(sessionId);
+      s.mission.focusedMinutes = Math.round(((s.mission.focusedMinutes || 0) + cleanMins) * 10) / 10;
+
+      if (s.mission.focusedMinutes >= s.mission.targetMinutes) {
+        s.mission.status = 'completed';
+        s.mission.completedAt = Date.now();
+        missionCompleted = true;
+        missionSummary = {
+          id: s.mission.id,
+          name: s.mission.name,
+          targetMinutes: s.mission.targetMinutes,
+          focusedMinutes: s.mission.focusedMinutes,
+          companionId: s.mission.companionId,
+          date: dateStr,
+        };
+        s.missionHistory.unshift(missionSummary);
       }
     }
 
@@ -156,17 +173,17 @@ export function awardFocusSession({ sessionId, durationMinutes, mode, taskId, ta
     s.rewards.stardust += totalDust;
     s.rewards.totalStardustEarned += totalDust;
 
-    s.companion.xp += xpEarned;
-    while (s.companion.xp >= xpNeededForLevel(s.companion.level)) {
-      s.companion.xp -= xpNeededForLevel(s.companion.level);
-      s.companion.level += 1;
-      leveledUp = true;
-    }
-
     newMilestones = evaluateMilestones(s);
   }, 'rewards');
 
-  return { stardustEarned, dailyBonus, xpEarned, leveledUp, newMilestones, durationMinutes: cleanMins };
+  return {
+    stardustEarned,
+    dailyBonus,
+    missionCompleted,
+    missionSummary,
+    newMilestones,
+    durationMinutes: cleanMins,
+  };
 }
 
 export class CollectionController {
@@ -180,7 +197,7 @@ export class CollectionController {
     this.bindEvents();
     this.render();
     store.subscribe((_, topic) => {
-      if (['rewards', 'companion', 'import', 'reset', '*'].includes(topic)) {
+      if (['rewards', 'companion', 'mission', 'import', 'reset', '*'].includes(topic)) {
         this.render();
       }
     });
@@ -205,42 +222,9 @@ export class CollectionController {
       this.gridEl.addEventListener('click', (e) => {
         const btn = e.target.closest('[data-item-action]');
         if (!btn) return;
-        const kind = btn.dataset.kind;
-        const id = btn.dataset.id;
-        if (kind === 'companion') this.handleCompanionAction(id);
-        else this.handleItemAction(id);
+        this.handleItemAction(btn.dataset.id);
       });
     }
-  }
-
-  handleCompanionAction(id) {
-    const comp = COMPANIONS.find((c) => c.id === id);
-    if (!comp) return;
-    const state = store.get();
-    const unlocked = state.companion.unlockedCompanions.includes(id);
-
-    if (unlocked) {
-      if (state.companion.activeId === id) return;
-      store.update((s) => {
-        s.companion.activeId = id;
-      }, 'companion');
-      showToast(`${comp.name} is now your active companion.`);
-      return;
-    }
-
-    if (state.rewards.stardust < comp.cost) {
-      showToast(`Need ${comp.cost - state.rewards.stardust} more Stardust to unlock ${comp.name}.`, 'error');
-      return;
-    }
-
-    store.update((s) => {
-      if (s.rewards.stardust < comp.cost || s.companion.unlockedCompanions.includes(id)) return;
-      s.rewards.stardust = Math.max(0, s.rewards.stardust - comp.cost);
-      s.companion.unlockedCompanions.push(id);
-      s.companion.activeId = id;
-      evaluateMilestones(s);
-    }, 'companion');
-    showToast(`Unlocked ${comp.name}! ✦`, 'reward');
   }
 
   handleItemAction(id) {
@@ -285,41 +269,6 @@ export class CollectionController {
     if (!this.gridEl) return;
 
     const cards = [];
-
-    if (this.activeCategory === 'all' || this.activeCategory === 'companion') {
-      for (const comp of COMPANIONS) {
-        const unlocked = state.companion.unlockedCompanions.includes(comp.id);
-        const active = state.companion.activeId === comp.id;
-        const canAfford = state.rewards.stardust >= comp.cost;
-        const statusBadge = active
-          ? '<span class="item-status status-equipped">Active</span>'
-          : unlocked
-          ? '<span class="item-status status-owned">Unlocked</span>'
-          : '<span class="item-status status-locked">Locked</span>';
-
-        cards.push(`
-          <article class="collect-item ${active ? 'equipped' : unlocked ? 'owned' : 'locked'}">
-            <div class="collect-preview">
-              ${statusBadge}
-              <div class="collect-art">${getItemSVG(comp.id)}</div>
-            </div>
-            <div class="collect-info">
-              <div class="collect-name">${comp.name}</div>
-              <div class="collect-desc">${comp.desc}</div>
-            </div>
-            <div class="collect-footer">
-              <span class="price-tag">${unlocked ? 'Companion' : `✦ ${comp.cost}`}</span>
-              <button class="btn ${active ? 'btn-subtle' : unlocked ? 'btn-secondary' : 'btn-primary'} btn-sm"
-                data-item-action="1" data-kind="companion" data-id="${comp.id}"
-                ${active || (!unlocked && !canAfford) ? 'disabled' : ''}>
-                ${active ? 'In Sanctuary' : unlocked ? 'Set Active' : 'Unlock'}
-              </button>
-            </div>
-          </article>
-        `);
-      }
-    }
-
     for (const item of COLLECTION_ITEMS) {
       if (this.activeCategory !== 'all' && item.category !== this.activeCategory) continue;
       const owned = state.rewards.ownedItems.includes(item.id);

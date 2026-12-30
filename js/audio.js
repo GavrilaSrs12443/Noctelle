@@ -1,522 +1,501 @@
 /* ==========================================================================
-   Noctelle — Hybrid Audio Engine
-   1. Web Audio API 8-Channel Procedural Ambient Sound Mixer
-   2. Internal Music Player (Built-in Original Synth Soundscapes + Local Files)
-   3. Official YouTube IFrame Player API Integration (Visible & Compliant)
+   Noctelle — Audio Pack V1 Engine (Real MP3 HTMLAudioElement)
+   - Reads assets/audio/playlist.json (Noctelle Originals, Ambience, SFX)
+   - Persistent playback across menu switches, themes, and break transitions
+   - Dual-element crossfade looping for Rain, Fireplace, Ocean, Night Forest
+   - Event-driven Companion & Mission SFX
+   - Local Audio import + Official YouTube IFrame API + Official Spotify Embed
    ========================================================================== */
 
 import { store } from './store.js';
 import { escapeHTML, showToast } from './ui.js';
 
-export const AMBIENCE_CHANNELS = [
-  { id: 'rain', name: 'Rain', icon: '🌧' },
-  { id: 'thunder', name: 'Thunder', icon: '⛈' },
-  { id: 'ocean', name: 'Ocean Waves', icon: '🌊' },
-  { id: 'fireplace', name: 'Fireplace', icon: '🔥' },
-  { id: 'wind', name: 'Wind', icon: '🍃' },
-  { id: 'night', name: 'Night Ambience', icon: '🌙' },
-  { id: 'coffee', name: 'Coffee Shop', icon: '☕' },
-  { id: 'white', name: 'White Noise', icon: '〰' },
-];
+const PLAYLIST_URL = './assets/audio/playlist.json';
 
-export const BUILTIN_TRACKS = [
-  {
-    id: 'lofi_rhodes',
-    title: 'Midnight Rhodes',
-    category: 'Lo-fi',
-    tempo: 1850,
-    wave: 'triangle',
-    chords: [
-      [261.63, 329.63, 392.0, 493.88],
-      [220.0, 261.63, 329.63, 392.0],
-      [174.61, 220.0, 261.63, 329.63],
-      [196.0, 246.94, 293.66, 392.0],
-    ],
-  },
-  {
-    id: 'lofi_window',
-    title: 'Rainy Window Lo-fi',
-    category: 'Lo-fi',
-    tempo: 2100,
-    wave: 'sine',
-    chords: [
-      [293.66, 349.23, 440.0, 523.25],
-      [246.94, 293.66, 349.23, 440.0],
-      [261.63, 329.63, 392.0, 493.88],
-      [220.0, 261.63, 329.63, 440.0],
-    ],
-  },
-  {
-    id: 'piano_moon',
-    title: 'Moonlit Felt Piano',
-    category: 'Ambient Piano',
-    tempo: 2600,
-    wave: 'sine',
-    chords: [
-      [220.0, 329.63, 440.0, 523.25],
-      [174.61, 261.63, 349.23, 440.0],
-      [196.0, 293.66, 392.0, 493.88],
-      [164.81, 246.94, 329.63, 392.0],
-    ],
-  },
-  {
-    id: 'chill_drift',
-    title: 'Velvet Horizon',
-    category: 'Chill Instrumental',
-    tempo: 2300,
-    wave: 'triangle',
-    chords: [
-      [233.08, 293.66, 349.23, 440.0],
-      [196.0, 233.08, 293.66, 349.23],
-      [174.61, 220.0, 261.63, 349.23],
-      [155.56, 196.0, 233.08, 293.66],
-    ],
-  },
-  {
-    id: 'space_aurora',
-    title: 'Aurora Drift',
-    category: 'Space Ambience',
-    tempo: 3600,
-    wave: 'sine',
-    chords: [
-      [130.81, 196.0, 246.94, 329.63],
-      [146.83, 220.0, 261.63, 329.63],
-      [110.0, 164.81, 220.0, 293.66],
-      [123.47, 196.0, 246.94, 369.99],
-    ],
-  },
-  {
-    id: 'deep_theta',
-    title: 'Deep Focus Pulse',
-    category: 'Deep Focus',
-    tempo: 3200,
-    wave: 'sine',
-    chords: [
-      [174.61, 261.63, 329.63],
-      [164.81, 246.94, 329.63],
-      [146.83, 220.0, 293.66],
-      [130.81, 196.0, 261.63],
-    ],
-  },
-];
+const FALLBACK_MANIFEST = {
+  version: 1,
+  album: 'Noctelle Originals — Volume 1',
+  tracks: [
+    {
+      id: 'under-the-aurora',
+      title: 'Under the Aurora',
+      src: 'assets/audio/music/under-the-aurora.mp3',
+      durationSeconds: 90.04,
+      artist: 'Noctelle Originals',
+      genre: 'Lo-fi',
+      cover: 'assets/audio/covers/under-the-aurora.webp',
+    },
+    {
+      id: 'mochis-nap',
+      title: 'Mochi’s Nap',
+      src: 'assets/audio/music/mochis-nap.mp3',
+      durationSeconds: 75.05,
+      artist: 'Noctelle Originals',
+      genre: 'Lo-fi',
+      cover: 'assets/audio/covers/mochis-nap.webp',
+    },
+    {
+      id: 'midnight-windows',
+      title: 'Midnight Windows',
+      src: 'assets/audio/music/midnight-windows.mp3',
+      durationSeconds: 58.23,
+      artist: 'Noctelle Originals',
+      genre: 'Ambient Piano',
+      cover: 'assets/audio/covers/midnight-windows.webp',
+    },
+    {
+      id: 'between-the-stars',
+      title: 'Between the Stars',
+      src: 'assets/audio/music/between-the-stars.mp3',
+      durationSeconds: 80.04,
+      artist: 'Noctelle Originals',
+      genre: 'Space Ambient',
+      cover: 'assets/audio/covers/between-the-stars.webp',
+    },
+    {
+      id: 'lavender-morning',
+      title: 'Lavender Morning',
+      src: 'assets/audio/music/lavender-morning.mp3',
+      durationSeconds: 90.04,
+      artist: 'Noctelle Originals',
+      genre: 'Soft Piano',
+      cover: 'assets/audio/covers/lavender-morning.webp',
+    },
+    {
+      id: 'little-break',
+      title: 'Little Break',
+      src: 'assets/audio/music/little-break.mp3',
+      durationSeconds: 60.45,
+      artist: 'Noctelle Originals',
+      genre: 'Chill Lo-fi',
+      cover: 'assets/audio/covers/little-break.webp',
+    },
+  ],
+  ambience: [
+    { id: 'rain', title: 'Rain', src: 'assets/audio/ambience/rain.mp3', durationSeconds: 30.04, loop: true, defaultVolume: 0.35 },
+    { id: 'fireplace', title: 'Fireplace', src: 'assets/audio/ambience/fireplace.mp3', durationSeconds: 30.04, loop: true, defaultVolume: 0.35 },
+    { id: 'ocean', title: 'Ocean Waves', src: 'assets/audio/ambience/ocean.mp3', durationSeconds: 30.04, loop: true, defaultVolume: 0.35 },
+    { id: 'night-forest', title: 'Night Forest', src: 'assets/audio/ambience/night-forest.mp3', durationSeconds: 30.04, loop: true, defaultVolume: 0.35 },
+  ],
+  sfx: [
+    { id: 'session-complete', title: 'Session Complete', src: 'assets/audio/sfx/session-complete.mp3', durationSeconds: 2.14 },
+    { id: 'mission-complete', title: 'Mission Complete', src: 'assets/audio/sfx/mission-complete.mp3', durationSeconds: 3.53 },
+    { id: 'pet-reaction', title: 'Pet Reaction', src: 'assets/audio/sfx/pet-reaction.mp3', durationSeconds: 2.53 },
+    { id: 'toy-play', title: 'Toy Play', src: 'assets/audio/sfx/toy-play.mp3', durationSeconds: 2.85 },
+  ],
+};
 
-const MUSIC_CATEGORIES = ['All', 'Lo-fi', 'Ambient Piano', 'Chill Instrumental', 'Space Ambience', 'Deep Focus'];
+function formatTrackTime(sec) {
+  if (!Number.isFinite(sec) || sec < 0) return '0:00';
+  const total = Math.floor(sec);
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+/* Dual-HTMLAudioElement Crossfade Loop Channel for seamless ambient MP3 playback */
+class CrossfadeAmbientChannel {
+  constructor(src) {
+    this.src = src;
+    this.a = new Audio(src);
+    this.b = new Audio(src);
+    this.a.preload = 'none';
+    this.b.preload = 'none';
+    this.active = this.a;
+    this.standby = this.b;
+    this.targetVol = 0;
+    this.masterVol = 0.75;
+    this.running = false;
+    this.crossfading = false;
+    this.timerId = null;
+  }
+
+  setVolume(channelVol, masterVol) {
+    this.targetVol = Math.max(0, Math.min(1, channelVol));
+    this.masterVol = Math.max(0, Math.min(1, masterVol));
+    const effective = this.targetVol * this.masterVol;
+
+    if (effective <= 0.002) {
+      this.stop();
+      return;
+    }
+
+    if (!this.running) {
+      this.running = true;
+      this.active.currentTime = 0;
+      this.active.volume = effective;
+      this.active.play().catch(() => {});
+      this.startCrossfadeWatch();
+    } else if (!this.crossfading) {
+      this.active.volume = effective;
+    }
+  }
+
+  startCrossfadeWatch() {
+    if (this.timerId) return;
+    this.timerId = window.setInterval(() => {
+      if (!this.running || this.crossfading) return;
+      const dur = this.active.duration;
+      if (!Number.isFinite(dur) || dur <= 3) return;
+      const remaining = dur - this.active.currentTime;
+      if (remaining <= 1.8) {
+        this.triggerCrossfade();
+      }
+    }, 250);
+  }
+
+  triggerCrossfade() {
+    this.crossfading = true;
+    const outgoing = this.active;
+    const incoming = this.standby;
+    incoming.currentTime = 0;
+    incoming.volume = 0.001;
+    incoming.play().catch(() => {});
+
+    const steps = 16;
+    const stepMs = 100;
+    let step = 0;
+    const fadeId = window.setInterval(() => {
+      step += 1;
+      const frac = Math.min(1, step / steps);
+      const effective = this.targetVol * this.masterVol;
+      outgoing.volume = Math.max(0, effective * (1 - frac));
+      incoming.volume = Math.min(1, effective * frac);
+      if (frac >= 1 || !this.running) {
+        clearInterval(fadeId);
+        outgoing.pause();
+        outgoing.currentTime = 0;
+        this.active = incoming;
+        this.standby = outgoing;
+        this.crossfading = false;
+      }
+    }, stepMs);
+  }
+
+  stop() {
+    this.running = false;
+    this.crossfading = false;
+    if (this.timerId) {
+      clearInterval(this.timerId);
+      this.timerId = null;
+    }
+    this.a.pause();
+    this.b.pause();
+    this.a.volume = 0;
+    this.b.volume = 0;
+  }
+}
 
 export class AudioEngine {
   constructor() {
-    this.ctx = null;
-    this.masterGain = null;
-    this.musicGain = null;
-    this.ambienceNodes = {};
-    this.isMusicPlaying = false;
-    this.sourceMode = 'builtin'; // 'builtin' | 'local' | 'youtube'
-    this.synthTimer = null;
-    this.chordStep = 0;
+    this.manifest = FALLBACK_MANIFEST;
+    this.tracks = [...FALLBACK_MANIFEST.tracks];
+    this.ambienceCatalog = [...FALLBACK_MANIFEST.ambience];
+    this.sfxCatalog = [...FALLBACK_MANIFEST.sfx];
 
-    // Local HTML5 audio element
-    this.localAudio = new Audio();
-    this.localAudio.crossOrigin = 'anonymous';
-    this.localTracks = []; // { id, name, url }
+    // Primary persistent HTMLAudioElement (never destroyed on navigation/theme/break!)
+    this.musicEl = new Audio();
+    this.musicEl.preload = 'metadata';
+    this.isMusicPlaying = false;
+    this.sourceMode = 'originals'; // 'originals' | 'local'
+    this.localTracks = []; // { id, title, artist, genre, src, cover, durationSeconds }
     this.localIndex = 0;
-    this.localAudio.addEventListener('ended', () => this.nextTrack());
+    this.isSeeking = false;
+
+    // Crossfade Ambient Channels & SFX Cache
+    this.ambientChannels = {};
+    this.sfxCooldown = {};
 
     // YouTube IFrame API state
     this.ytPlayer = null;
     this.ytApiLoading = false;
 
+    this.bindAudioElementEvents();
     this.bindUI();
+    this.loadManifest();
+  }
+
+  async loadManifest() {
+    try {
+      const res = await fetch(PLAYLIST_URL);
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data?.tracks) && data.tracks.length > 0) {
+          this.manifest = data;
+          this.tracks = data.tracks;
+          this.ambienceCatalog = Array.isArray(data.ambience) ? data.ambience : FALLBACK_MANIFEST.ambience;
+          this.sfxCatalog = Array.isArray(data.sfx) ? data.sfx : FALLBACK_MANIFEST.sfx;
+        }
+      }
+    } catch {
+      // Keep FALLBACK_MANIFEST mirror of playlist.json
+    }
+
+    // Initialize crossfade ambient channels from manifest
+    for (const amb of this.ambienceCatalog) {
+      this.ambientChannels[amb.id] = new CrossfadeAmbientChannel(`./${amb.src}`);
+    }
+
+    // Prepare initial track source without autoplaying before user gesture
+    const current = this.getCurrentTrack();
+    if (current && !this.musicEl.src) {
+      this.musicEl.src = `./${current.src}`;
+    }
+
+    this.applyVolumes();
     this.renderAll();
-  }
 
-  ensureContext() {
-    if (!this.ctx) {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      this.ctx = new AudioCtx();
-      this.masterGain = this.ctx.createGain();
-      this.musicGain = this.ctx.createGain();
-      this.musicGain.connect(this.masterGain);
-      this.masterGain.connect(this.ctx.destination);
-      this.applyMasterVolume();
-    }
-    if (this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+    // Restore saved Spotify embed if user had one saved
+    const savedSpotify = store.get().audio.spotifyUrl;
+    if (savedSpotify) {
+      const spInput = document.getElementById('spotify-url-input');
+      if (spInput) spInput.value = savedSpotify;
     }
   }
 
-  applyMasterVolume() {
+  bindAudioElementEvents() {
+    this.musicEl.addEventListener('loadedmetadata', () => {
+      this.updateProgressUI();
+    });
+    this.musicEl.addEventListener('timeupdate', () => {
+      if (!this.isSeeking) this.updateProgressUI();
+    });
+    this.musicEl.addEventListener('play', () => {
+      this.isMusicPlaying = true;
+      this.renderPlaybackState();
+    });
+    this.musicEl.addEventListener('pause', () => {
+      this.isMusicPlaying = false;
+      this.renderPlaybackState();
+    });
+    this.musicEl.addEventListener('ended', () => {
+      if (store.get().audio.repeat) {
+        this.musicEl.currentTime = 0;
+        this.musicEl.play().catch(() => {});
+      } else {
+        this.nextTrack(true);
+      }
+    });
+    this.musicEl.addEventListener('error', () => {
+      this.isMusicPlaying = false;
+      this.renderPlaybackState();
+      showToast('Unable to load audio file.', 'error');
+    });
+  }
+
+  getEffectiveMaster() {
     const a = store.get().audio;
-    const effective = a.muted ? 0 : a.masterVolume;
-    if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(effective, this.ctx.currentTime, 0.04);
+    return a.muted ? 0 : Math.max(0, Math.min(1, a.masterVolume ?? 0.75));
+  }
+
+  applyVolumes() {
+    const a = store.get().audio;
+    const master = this.getEffectiveMaster();
+    const musicVol = Math.max(0, Math.min(1, a.musicVolume ?? 0.7));
+    this.musicEl.volume = Math.max(0, Math.min(1, master * musicVol));
+
+    for (const amb of this.ambienceCatalog) {
+      const ch = this.ambientChannels[amb.id];
+      const chVol = a.ambience?.[amb.id] || 0;
+      if (ch && chVol > 0.005) {
+        ch.setVolume(chVol, master);
+      } else if (ch) {
+        ch.stop();
+      }
     }
-    if (this.musicGain && this.ctx) {
-      this.musicGain.gain.setTargetAtTime(a.musicVolume * 0.45, this.ctx.currentTime, 0.04);
-    }
-    this.localAudio.volume = Math.max(0, Math.min(1, effective * a.musicVolume));
+
     if (this.ytPlayer && typeof this.ytPlayer.setVolume === 'function') {
       try {
         if (a.muted) this.ytPlayer.mute();
         else {
           this.ytPlayer.unMute();
-          this.ytPlayer.setVolume(Math.round(effective * 100));
+          this.ytPlayer.setVolume(Math.round(master * 100));
         }
       } catch {
-        // Player not ready
+        // YT player not ready
       }
     }
   }
 
-  /* ==================== Gentle Completion Chime ==================== */
-  playChime() {
+  /* ==================== Event-Driven Sound Effects (Real MP3) ==================== */
+  playSfx(sfxId) {
+    const a = store.get().audio;
+    const master = this.getEffectiveMaster();
+    if (master <= 0.005) return;
+
+    // Gentle per-SFX cooldown so repeated rapid taps never distort
+    const now = Date.now();
+    if (this.sfxCooldown[sfxId] && now - this.sfxCooldown[sfxId] < 600) return;
+    this.sfxCooldown[sfxId] = now;
+
+    const entry = this.sfxCatalog.find((s) => s.id === sfxId);
+    if (!entry) return;
+
     try {
-      this.ensureContext();
-      const now = this.ctx.currentTime;
-      const notes = [523.25, 659.25, 783.99];
-      notes.forEach((freq, i) => {
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now + i * 0.14);
-        gain.gain.setValueAtTime(0.0001, now + i * 0.14);
-        gain.gain.exponentialRampToValueAtTime(0.14, now + i * 0.14 + 0.04);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.14 + 1.15);
-        osc.connect(gain);
-        gain.connect(this.masterGain);
-        osc.start(now + i * 0.14);
-        osc.stop(now + i * 0.14 + 1.2);
-      });
+      const sfx = new Audio(`./${entry.src}`);
+      sfx.volume = Math.min(1, master * 0.85);
+      sfx.play().catch(() => {});
     } catch {
-      // Ignore autoplay restrictions if user has not interacted yet
+      // Ignore autoplay restriction before user gesture
     }
   }
 
-  /* ==================== Procedural Ambient Mixer ==================== */
-  createNoiseBuffer(type = 'pink') {
-    const length = this.ctx.sampleRate * 3;
-    const buffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    if (type === 'white') {
-      for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
-    } else if (type === 'brown') {
-      let last = 0;
-      for (let i = 0; i < length; i++) {
-        const white = Math.random() * 2 - 1;
-        data[i] = (last + 0.02 * white) / 1.02;
-        last = data[i];
-        data[i] *= 3.2;
-      }
-    } else {
-      // Pink noise
-      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-      for (let i = 0; i < length; i++) {
-        const white = Math.random() * 2 - 1;
-        b0 = 0.99886 * b0 + white * 0.0555179;
-        b1 = 0.99332 * b1 + white * 0.0750759;
-        b2 = 0.96900 * b2 + white * 0.1538520;
-        b3 = 0.86650 * b3 + white * 0.3104856;
-        b4 = 0.55000 * b4 + white * 0.5329522;
-        b5 = -0.7616 * b5 - white * 0.0168980;
-        data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.09;
-        b6 = white * 0.115926;
-      }
-    }
-    return buffer;
+  playChime() {
+    this.playSfx('session-complete');
   }
 
-  setAmbienceLevel(id, value01) {
+  /* ==================== Music Playback Controls ==================== */
+  getCurrentTrack() {
+    if (this.sourceMode === 'local' && this.localTracks[this.localIndex]) {
+      return this.localTracks[this.localIndex];
+    }
+    const id = store.get().audio.currentTrackId;
+    return this.tracks.find((t) => t.id === id) || this.tracks[0];
+  }
+
+  selectOriginalTrack(trackId, autoplay = true) {
+    const track = this.tracks.find((t) => t.id === trackId);
+    if (!track) return;
+    this.sourceMode = 'originals';
     store.update((s) => {
-      s.audio.ambience[id] = value01;
+      s.audio.currentTrackId = track.id;
     }, 'audio');
 
-    if (value01 <= 0.005) {
-      this.stopAmbienceChannel(id);
-      this.updateActiveAmbienceCount();
+    const targetUrl = new URL(`./${track.src}`, window.location.href).href;
+    if (this.musicEl.src !== targetUrl) {
+      this.musicEl.src = `./${track.src}`;
+      this.musicEl.currentTime = 0;
+    }
+    this.applyVolumes();
+    if (autoplay) {
+      this.musicEl.play().catch(() => {
+        showToast('Press Play to start audio.', 'info');
+      });
+    }
+    this.renderAll();
+  }
+
+  toggleMusic() {
+    if (this.isMusicPlaying) {
+      this.musicEl.pause();
+    } else {
+      const current = this.getCurrentTrack();
+      if (!current) return;
+      if (!this.musicEl.src) {
+        this.musicEl.src = this.sourceMode === 'local' ? current.src : `./${current.src}`;
+      }
+      this.applyVolumes();
+      this.musicEl.play().catch(() => {
+        showToast('Unable to start playback.', 'error');
+      });
+    }
+  }
+
+  nextTrack(forcePlay = this.isMusicPlaying) {
+    const a = store.get().audio;
+    if (this.sourceMode === 'local' && this.localTracks.length > 0) {
+      this.localIndex = a.shuffle
+        ? Math.floor(Math.random() * this.localTracks.length)
+        : (this.localIndex + 1) % this.localTracks.length;
+      const t = this.localTracks[this.localIndex];
+      this.musicEl.src = t.src;
+      this.applyVolumes();
+      if (forcePlay) this.musicEl.play().catch(() => {});
+      this.renderAll();
       return;
     }
 
-    this.ensureContext();
-    if (!this.ambienceNodes[id]) {
-      this.startAmbienceChannel(id);
+    const curIdx = Math.max(0, this.tracks.findIndex((t) => t.id === a.currentTrackId));
+    let nextIdx = (curIdx + 1) % this.tracks.length;
+    if (a.shuffle && this.tracks.length > 1) {
+      do {
+        nextIdx = Math.floor(Math.random() * this.tracks.length);
+      } while (nextIdx === curIdx);
     }
-    const node = this.ambienceNodes[id];
-    if (node) {
-      node.gain.gain.setTargetAtTime(value01 * 0.38, this.ctx.currentTime, 0.08);
+    this.selectOriginalTrack(this.tracks[nextIdx].id, forcePlay);
+  }
+
+  prevTrack() {
+    // If more than 3 seconds into track, restart current track first
+    if (this.musicEl.currentTime > 3) {
+      this.musicEl.currentTime = 0;
+      this.updateProgressUI();
+      return;
+    }
+    if (this.sourceMode === 'local' && this.localTracks.length > 0) {
+      this.localIndex = (this.localIndex - 1 + this.localTracks.length) % this.localTracks.length;
+      const t = this.localTracks[this.localIndex];
+      this.musicEl.src = t.src;
+      this.applyVolumes();
+      if (this.isMusicPlaying) this.musicEl.play().catch(() => {});
+      this.renderAll();
+      return;
+    }
+
+    const a = store.get().audio;
+    const curIdx = Math.max(0, this.tracks.findIndex((t) => t.id === a.currentTrackId));
+    const prevIdx = (curIdx - 1 + this.tracks.length) % this.tracks.length;
+    this.selectOriginalTrack(this.tracks[prevIdx].id, this.isMusicPlaying);
+  }
+
+  seekToFraction(frac) {
+    const dur = Number.isFinite(this.musicEl.duration) && this.musicEl.duration > 0
+      ? this.musicEl.duration
+      : this.getCurrentTrack()?.durationSeconds || 0;
+    if (dur <= 0) return;
+    this.musicEl.currentTime = Math.max(0, Math.min(dur, frac * dur));
+    this.updateProgressUI();
+  }
+
+  toggleFavorite(trackId = null) {
+    const id = trackId || this.getCurrentTrack()?.id;
+    if (!id || this.sourceMode === 'local') return;
+    let added = false;
+    store.update((s) => {
+      if (!Array.isArray(s.audio.favorites)) s.audio.favorites = [];
+      if (s.audio.favorites.includes(id)) {
+        s.audio.favorites = s.audio.favorites.filter((x) => x !== id);
+      } else {
+        s.audio.favorites.push(id);
+        added = true;
+      }
+    }, 'audio');
+    const tr = this.tracks.find((t) => t.id === id);
+    if (tr) showToast(added ? `Saved "${tr.title}" to Favorites.` : `Removed "${tr.title}" from Favorites.`);
+    this.renderAll();
+  }
+
+  /* ==================== Ambient Mixer ==================== */
+  setAmbienceLevel(id, value01) {
+    const clean = Math.max(0, Math.min(1, value01));
+    store.update((s) => {
+      if (!s.audio.ambience) s.audio.ambience = {};
+      s.audio.ambience[id] = clean;
+    }, 'audio');
+
+    const ch = this.ambientChannels[id];
+    if (ch) {
+      if (clean <= 0.005) ch.stop();
+      else ch.setVolume(clean, this.getEffectiveMaster());
     }
     this.updateActiveAmbienceCount();
   }
 
-  startAmbienceChannel(id) {
-    const src = this.ctx.createBufferSource();
-    const filter = this.ctx.createBiquadFilter();
-    const gain = this.ctx.createGain();
-    let lfo = null;
-
-    if (id === 'rain') {
-      src.buffer = this.createNoiseBuffer('pink');
-      filter.type = 'bandpass';
-      filter.frequency.value = 1150;
-      filter.Q.value = 0.65;
-    } else if (id === 'thunder') {
-      src.buffer = this.createNoiseBuffer('brown');
-      filter.type = 'lowpass';
-      filter.frequency.value = 140;
-      lfo = this.ctx.createOscillator();
-      const lfoGain = this.ctx.createGain();
-      lfo.frequency.value = 0.09;
-      lfoGain.gain.value = 55;
-      lfo.connect(lfoGain);
-      lfoGain.connect(filter.frequency);
-      lfo.start();
-    } else if (id === 'ocean') {
-      src.buffer = this.createNoiseBuffer('pink');
-      filter.type = 'lowpass';
-      filter.frequency.value = 420;
-      lfo = this.ctx.createOscillator();
-      const lfoGain = this.ctx.createGain();
-      lfo.frequency.value = 0.12;
-      lfoGain.gain.value = 260;
-      lfo.connect(lfoGain);
-      lfoGain.connect(filter.frequency);
-      lfo.start();
-    } else if (id === 'fireplace') {
-      src.buffer = this.createNoiseBuffer('brown');
-      filter.type = 'bandpass';
-      filter.frequency.value = 340;
-      filter.Q.value = 0.8;
-    } else if (id === 'wind') {
-      src.buffer = this.createNoiseBuffer('pink');
-      filter.type = 'bandpass';
-      filter.frequency.value = 520;
-      filter.Q.value = 2.4;
-      lfo = this.ctx.createOscillator();
-      const lfoGain = this.ctx.createGain();
-      lfo.frequency.value = 0.16;
-      lfoGain.gain.value = 240;
-      lfo.connect(lfoGain);
-      lfoGain.connect(filter.frequency);
-      lfo.start();
-    } else if (id === 'night') {
-      src.buffer = this.createNoiseBuffer('pink');
-      filter.type = 'highpass';
-      filter.frequency.value = 2800;
-    } else if (id === 'coffee') {
-      src.buffer = this.createNoiseBuffer('brown');
-      filter.type = 'bandpass';
-      filter.frequency.value = 680;
-      filter.Q.value = 0.5;
-    } else {
-      src.buffer = this.createNoiseBuffer('white');
-      filter.type = 'lowpass';
-      filter.frequency.value = 4200;
-    }
-
-    src.loop = true;
-    gain.gain.value = 0.0001;
-    src.connect(filter);
-    filter.connect(gain);
-    gain.connect(this.masterGain);
-    src.start();
-
-    this.ambienceNodes[id] = { src, filter, gain, lfo };
-  }
-
-  stopAmbienceChannel(id) {
-    const node = this.ambienceNodes[id];
-    if (!node) return;
-    try {
-      node.src.stop();
-      if (node.lfo) node.lfo.stop();
-      node.gain.disconnect();
-    } catch {
-      // Already stopped
-    }
-    delete this.ambienceNodes[id];
-  }
-
   clearAllAmbience() {
-    for (const ch of AMBIENCE_CHANNELS) {
-      this.setAmbienceLevel(ch.id, 0);
+    for (const amb of this.ambienceCatalog) {
+      this.setAmbienceLevel(amb.id, 0);
     }
     this.renderMixer();
   }
 
   updateActiveAmbienceCount() {
-    const amb = store.get().audio.ambience;
-    const count = Object.values(amb).filter((v) => v > 0.005).length;
+    const amb = store.get().audio.ambience || {};
+    const count = this.ambienceCatalog.filter((c) => (amb[c.id] || 0) > 0.005).length;
     const badge = document.getElementById('mixer-active-count');
     if (badge) badge.textContent = count > 0 ? `(${count})` : '';
   }
 
-  /* ==================== Internal Music Player ==================== */
-  getFilteredBuiltinTracks() {
-    const cat = store.get().audio.musicCategory || 'All';
-    if (cat === 'All') return BUILTIN_TRACKS;
-    return BUILTIN_TRACKS.filter((t) => t.category === cat);
-  }
-
-  getCurrentBuiltinTrack() {
-    const idx = store.get().audio.currentTrackIndex % BUILTIN_TRACKS.length;
-    return BUILTIN_TRACKS[idx] || BUILTIN_TRACKS[0];
-  }
-
-  toggleMusic() {
-    if (this.isMusicPlaying) {
-      this.pauseMusic();
-    } else {
-      this.playMusic();
-    }
-  }
-
-  playMusic() {
-    this.ensureContext();
-    if (this.sourceMode === 'local' && this.localTracks.length > 0) {
-      const track = this.localTracks[this.localIndex] || this.localTracks[0];
-      if (this.localAudio.src !== track.url) {
-        this.localAudio.src = track.url;
-      }
-      this.applyMasterVolume();
-      this.localAudio.play().catch(() => {
-        showToast('Unable to play this local audio file.', 'error');
-      });
-      this.isMusicPlaying = true;
-      this.renderDock();
-      return;
-    }
-
-    // Built-in original synth soundscape
-    this.sourceMode = 'builtin';
-    this.stopSynthLoop();
-    this.isMusicPlaying = true;
-    const track = this.getCurrentBuiltinTrack();
-    this.playSynthChord(track);
-    this.synthTimer = setInterval(() => {
-      if (!this.isMusicPlaying) return;
-      this.playSynthChord(this.getCurrentBuiltinTrack());
-    }, track.tempo);
-    this.renderDock();
-  }
-
-  pauseMusic() {
-    this.isMusicPlaying = false;
-    this.stopSynthLoop();
-    this.localAudio.pause();
-    this.renderDock();
-  }
-
-  stopSynthLoop() {
-    if (this.synthTimer) {
-      clearInterval(this.synthTimer);
-      this.synthTimer = null;
-    }
-  }
-
-  playSynthChord(track) {
-    if (!this.ctx || !this.musicGain) return;
-    const now = this.ctx.currentTime;
-    const chord = track.chords[this.chordStep % track.chords.length];
-    this.chordStep += 1;
-
-    const dur = track.tempo / 1000;
-
-    // Warm low-octave bass root note for cozy lo-fi body
-    const bassOsc = this.ctx.createOscillator();
-    const bassFilter = this.ctx.createBiquadFilter();
-    const bassEnv = this.ctx.createGain();
-    bassOsc.type = 'sine';
-    bassOsc.frequency.setValueAtTime(chord[0] * 0.5, now);
-    bassFilter.type = 'lowpass';
-    bassFilter.frequency.setValueAtTime(280, now);
-    bassEnv.gain.setValueAtTime(0.0001, now);
-    bassEnv.gain.linearRampToValueAtTime(0.09, now + 0.18);
-    bassEnv.gain.exponentialRampToValueAtTime(0.0001, now + dur + 0.35);
-    bassOsc.connect(bassFilter);
-    bassFilter.connect(bassEnv);
-    bassEnv.connect(this.musicGain);
-    bassOsc.start(now);
-    bassOsc.stop(now + dur + 0.4);
-
-    // Lush felt-piano / warm Rhodes chord voicing with subtle detune
-    chord.forEach((freq, i) => {
-      const osc = this.ctx.createOscillator();
-      const filter = this.ctx.createBiquadFilter();
-      const env = this.ctx.createGain();
-      osc.type = track.wave;
-      osc.frequency.setValueAtTime(freq, now + i * 0.055);
-      osc.detune.setValueAtTime((i % 2 === 0 ? -4 : 4), now + i * 0.055);
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(780, now);
-
-      env.gain.setValueAtTime(0.0001, now + i * 0.055);
-      env.gain.linearRampToValueAtTime(0.1 / chord.length, now + i * 0.055 + 0.22);
-      env.gain.exponentialRampToValueAtTime(0.0001, now + dur + 0.45);
-
-      osc.connect(filter);
-      filter.connect(env);
-      env.connect(this.musicGain);
-      osc.start(now + i * 0.055);
-      osc.stop(now + dur + 0.5);
-    });
-
-    // Occasional gentle top bell/melody accent
-    if (this.chordStep % 2 === 0 && chord.length >= 3) {
-      const topFreq = chord[chord.length - 1] * 2;
-      const melOsc = this.ctx.createOscillator();
-      const melEnv = this.ctx.createGain();
-      melOsc.type = 'sine';
-      melOsc.frequency.setValueAtTime(topFreq, now + dur * 0.45);
-      melEnv.gain.setValueAtTime(0.0001, now + dur * 0.45);
-      melEnv.gain.linearRampToValueAtTime(0.025, now + dur * 0.45 + 0.08);
-      melEnv.gain.exponentialRampToValueAtTime(0.0001, now + dur + 0.35);
-      melOsc.connect(melEnv);
-      melEnv.connect(this.musicGain);
-      melOsc.start(now + dur * 0.45);
-      melOsc.stop(now + dur + 0.4);
-    }
-  }
-
-  nextTrack() {
-    const a = store.get().audio;
-    if (this.sourceMode === 'local' && this.localTracks.length > 0) {
-      if (!a.repeat) {
-        this.localIndex = a.shuffle
-          ? Math.floor(Math.random() * this.localTracks.length)
-          : (this.localIndex + 1) % this.localTracks.length;
-      }
-      if (this.isMusicPlaying) this.playMusic();
-      this.renderLocalTracks();
-      this.renderDock();
-      return;
-    }
-
-    store.update((s) => {
-      if (!s.audio.repeat) {
-        s.audio.currentTrackIndex = s.audio.shuffle
-          ? Math.floor(Math.random() * BUILTIN_TRACKS.length)
-          : (s.audio.currentTrackIndex + 1) % BUILTIN_TRACKS.length;
-      }
-    }, 'audio');
-
-    if (this.isMusicPlaying) this.playMusic();
-    this.renderBuiltinTracks();
-    this.renderDock();
-  }
-
-  prevTrack() {
-    if (this.sourceMode === 'local' && this.localTracks.length > 0) {
-      this.localIndex = (this.localIndex - 1 + this.localTracks.length) % this.localTracks.length;
-      if (this.isMusicPlaying) this.playMusic();
-      this.renderLocalTracks();
-      this.renderDock();
-      return;
-    }
-    store.update((s) => {
-      s.audio.currentTrackIndex = (s.audio.currentTrackIndex - 1 + BUILTIN_TRACKS.length) % BUILTIN_TRACKS.length;
-    }, 'audio');
-    if (this.isMusicPlaying) this.playMusic();
-    this.renderBuiltinTracks();
-    this.renderDock();
-  }
-
+  /* ==================== Local Audio Import ==================== */
   importLocalFiles(fileList) {
     const files = Array.from(fileList || []).filter((f) => f.type.startsWith('audio/'));
     if (!files.length) {
@@ -525,16 +504,23 @@ export class AudioEngine {
     }
     files.forEach((file) => {
       this.localTracks.push({
-        id: `${file.name}_${file.size}_${Date.now()}`,
-        name: file.name.replace(/\.[^.]+$/, ''),
-        url: URL.createObjectURL(file),
+        id: `local_${file.name}_${file.size}_${Date.now()}`,
+        title: file.name.replace(/\.[^.]+$/, ''),
+        artist: 'Local Music',
+        genre: 'Imported',
+        src: URL.createObjectURL(file),
+        cover: './assets/audio/covers/midnight-windows.webp',
+        durationSeconds: 0,
       });
     });
     this.sourceMode = 'local';
     this.localIndex = this.localTracks.length - files.length;
-    this.playMusic();
-    this.renderLocalTracks();
-    showToast(`Imported ${files.length} local audio track(s).`);
+    const track = this.localTracks[this.localIndex];
+    this.musicEl.src = track.src;
+    this.applyVolumes();
+    this.musicEl.play().catch(() => {});
+    this.renderAll();
+    showToast(`Imported ${files.length} local audio file(s).`);
   }
 
   /* ==================== Official YouTube IFrame Player API ==================== */
@@ -556,19 +542,16 @@ export class AudioEngine {
   loadYouTube(urlStr) {
     const statusEl = document.getElementById('youtube-status-msg');
     if (navigator.onLine === false) {
-      if (statusEl) statusEl.textContent = 'You are offline. Reconnect to the internet to load YouTube.';
-      showToast('YouTube requires an active internet connection.', 'error');
+      if (statusEl) statusEl.textContent = 'You are offline. Reconnect to load YouTube.';
+      showToast('YouTube requires an internet connection.', 'error');
       return;
     }
-
     const parsed = this.parseYouTubeUrl(urlStr);
     if (!parsed) {
-      if (statusEl) statusEl.textContent = 'Invalid YouTube URL. Paste a standard video or playlist link.';
+      if (statusEl) statusEl.textContent = 'Invalid YouTube URL. Paste a video or playlist link.';
       showToast('Could not parse YouTube URL.', 'error');
       return;
     }
-
-    if (statusEl) statusEl.textContent = 'Loading official YouTube player...';
 
     const initPlayer = () => {
       const miniDock = document.getElementById('yt-mini-dock');
@@ -576,19 +559,12 @@ export class AudioEngine {
       const slot = document.getElementById('youtube-embed-slot');
       if (miniDock) miniDock.classList.remove('hidden');
       if (slot) {
-        slot.innerHTML = `<span class="setting-desc">YouTube player is active in the visible bottom-right mini dock so it keeps playing as you switch views.</span>`;
+        slot.innerHTML = `<span class="setting-desc">Official YouTube player is visible in the bottom-right mini dock so playback continues across menus.</span>`;
       }
-
-      if (this.ytPlayer && typeof this.ytPlayer.destroy === 'function') {
-        this.ytPlayer.destroy();
-      }
+      if (this.ytPlayer && typeof this.ytPlayer.destroy === 'function') this.ytPlayer.destroy();
       host.innerHTML = '<div id="yt-iframe-target"></div>';
 
-      const playerVars = {
-        rel: 0,
-        modestbranding: 1,
-        origin: window.location.origin,
-      };
+      const playerVars = { rel: 0, modestbranding: 1, origin: window.location.origin };
       if (parsed.listId) {
         playerVars.listType = 'playlist';
         playerVars.list = parsed.listId;
@@ -601,19 +577,14 @@ export class AudioEngine {
         playerVars,
         events: {
           onReady: (e) => {
-            this.applyMasterVolume();
-            if (statusEl) statusEl.textContent = 'YouTube player ready. Press play in the visible player if autoplay is restricted.';
-            try {
-              e.target.playVideo();
-            } catch {
-              // Autoplay restricted by browser — user can click play directly
-            }
+            this.applyVolumes();
+            if (statusEl) statusEl.textContent = 'YouTube player ready.';
+            try { e.target.playVideo(); } catch {}
           },
           onError: (e) => {
-            const msg =
-              e.data === 101 || e.data === 150
-                ? 'This video owner disabled embedding on external websites.'
-                : 'Unable to load this YouTube video or playlist.';
+            const msg = e.data === 101 || e.data === 150
+              ? 'This video owner disabled embedding.'
+              : 'Unable to load this YouTube video.';
             if (statusEl) statusEl.textContent = msg;
             showToast(msg, 'error');
           },
@@ -625,7 +596,6 @@ export class AudioEngine {
       initPlayer();
       return;
     }
-
     if (!this.ytApiLoading) {
       this.ytApiLoading = true;
       window.onYouTubeIframeAPIReady = () => initPlayer();
@@ -633,7 +603,7 @@ export class AudioEngine {
       tag.src = 'https://www.youtube.com/iframe_api';
       tag.onerror = () => {
         this.ytApiLoading = false;
-        if (statusEl) statusEl.textContent = 'Could not load YouTube IFrame API (offline or blocked).';
+        if (statusEl) statusEl.textContent = 'Could not load YouTube IFrame API.';
       };
       document.head.appendChild(tag);
     }
@@ -647,21 +617,77 @@ export class AudioEngine {
     document.getElementById('yt-mini-dock')?.classList.add('hidden');
   }
 
+  /* ==================== Official Spotify Embed Integration ==================== */
+  parseSpotifyEmbedUrl(urlStr) {
+    try {
+      const url = new URL(urlStr);
+      if (!url.hostname.includes('spotify.com')) return null;
+      const match = url.pathname.match(/\/(track|playlist|album|episode)\/([a-zA-Z0-9]+)/);
+      if (!match) return null;
+      return `https://open.spotify.com/embed/${match[1]}/${match[2]}?utm_source=generator&theme=0`;
+    } catch {
+      return null;
+    }
+  }
+
+  loadSpotify(urlStr) {
+    const statusEl = document.getElementById('spotify-status-msg');
+    const slot = document.getElementById('spotify-embed-slot');
+    if (navigator.onLine === false) {
+      if (statusEl) statusEl.textContent = 'You are offline. Reconnect to load Spotify Embed.';
+      showToast('Spotify Embed requires an internet connection.', 'error');
+      return;
+    }
+    const embedUrl = this.parseSpotifyEmbedUrl(urlStr);
+    if (!embedUrl) {
+      if (statusEl) statusEl.textContent = 'Invalid Spotify URL. Paste an open.spotify.com track, album, or playlist link.';
+      showToast('Invalid Spotify URL.', 'error');
+      return;
+    }
+    store.update((s) => {
+      s.audio.spotifyUrl = urlStr;
+    }, 'audio');
+
+    if (slot) {
+      slot.innerHTML = `<iframe style="border-radius:12px; border:0; width:100%; height:152px;" src="${embedUrl}" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy" title="Spotify Official Player"></iframe>`;
+    }
+    if (statusEl) statusEl.textContent = 'Official Spotify Embed loaded. Playback is managed directly by Spotify.';
+  }
+
   /* ==================== UI Binding & Rendering ==================== */
   bindUI() {
     document.getElementById('dock-music-toggle')?.addEventListener('click', () => this.toggleMusic());
     document.getElementById('dock-next')?.addEventListener('click', () => this.nextTrack());
     document.getElementById('dock-prev')?.addEventListener('click', () => this.prevTrack());
+    document.getElementById('dock-fav-btn')?.addEventListener('click', () => this.toggleFavorite());
+
+    document.getElementById('exp-play-toggle')?.addEventListener('click', () => this.toggleMusic());
+    document.getElementById('exp-next')?.addEventListener('click', () => this.nextTrack());
+    document.getElementById('exp-prev')?.addEventListener('click', () => this.prevTrack());
+    document.getElementById('exp-fav-btn')?.addEventListener('click', () => this.toggleFavorite());
+
+    // Seek bars (dock & expanded)
+    const bindSeek = (id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('pointerdown', () => { this.isSeeking = true; });
+      el.addEventListener('pointerup', () => { this.isSeeking = false; });
+      el.addEventListener('input', () => {
+        this.seekToFraction(Number(el.value) / 1000);
+      });
+    };
+    bindSeek('dock-seek-slider');
+    bindSeek('exp-seek-slider');
 
     const masterSlider = document.getElementById('master-volume-slider');
     if (masterSlider) {
-      masterSlider.value = Math.round(store.get().audio.masterVolume * 100);
+      masterSlider.value = Math.round((store.get().audio.masterVolume ?? 0.75) * 100);
       masterSlider.addEventListener('input', () => {
         store.update((s) => {
           s.audio.masterVolume = Number(masterSlider.value) / 100;
           if (s.audio.masterVolume > 0 && s.audio.muted) s.audio.muted = false;
         }, 'audio');
-        this.applyMasterVolume();
+        this.applyVolumes();
         this.renderMuteBtn();
       });
     }
@@ -670,38 +696,34 @@ export class AudioEngine {
       store.update((s) => {
         s.audio.muted = !s.audio.muted;
       }, 'audio');
-      this.applyMasterVolume();
+      this.applyVolumes();
       this.renderMuteBtn();
     });
 
     const musicSlider = document.getElementById('music-volume-slider');
     if (musicSlider) {
-      musicSlider.value = Math.round(store.get().audio.musicVolume * 100);
+      musicSlider.value = Math.round((store.get().audio.musicVolume ?? 0.7) * 100);
       musicSlider.addEventListener('input', () => {
         store.update((s) => {
           s.audio.musicVolume = Number(musicSlider.value) / 100;
         }, 'audio');
-        this.applyMasterVolume();
+        this.applyVolumes();
       });
     }
 
     document.getElementById('btn-music-shuffle')?.addEventListener('click', () => {
-      store.update((s) => {
-        s.audio.shuffle = !s.audio.shuffle;
-      }, 'audio');
+      store.update((s) => { s.audio.shuffle = !s.audio.shuffle; }, 'audio');
       this.renderMusicControls();
     });
 
     document.getElementById('btn-music-repeat')?.addEventListener('click', () => {
-      store.update((s) => {
-        s.audio.repeat = !s.audio.repeat;
-      }, 'audio');
+      store.update((s) => { s.audio.repeat = !s.audio.repeat; }, 'audio');
       this.renderMusicControls();
     });
 
     document.getElementById('btn-mixer-clear')?.addEventListener('click', () => this.clearAllAmbience());
 
-    // Music modal tabs
+    // 5 Library Tabs: Originals, Favorites, Local, YouTube, Spotify
     document.querySelectorAll('[data-music-tab]').forEach((tab) => {
       tab.addEventListener('click', () => {
         const key = tab.dataset.musicTab;
@@ -710,13 +732,12 @@ export class AudioEngine {
           t.classList.toggle('active', active);
           t.setAttribute('aria-selected', String(active));
         });
-        document.getElementById('music-tab-builtin')?.classList.toggle('hidden', key !== 'builtin');
-        document.getElementById('music-tab-local')?.classList.toggle('hidden', key !== 'local');
-        document.getElementById('music-tab-youtube')?.classList.toggle('hidden', key !== 'youtube');
+        ['originals', 'favorites', 'local', 'youtube', 'spotify'].forEach((pane) => {
+          document.getElementById(`music-tab-${pane}`)?.classList.toggle('hidden', key !== pane);
+        });
       });
     });
 
-    // Local audio import
     const localInput = document.getElementById('local-audio-input');
     document.getElementById('btn-import-audio')?.addEventListener('click', () => localInput?.click());
     localInput?.addEventListener('change', (e) => {
@@ -724,46 +745,96 @@ export class AudioEngine {
       localInput.value = '';
     });
 
-    // YouTube form
     document.getElementById('youtube-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const input = document.getElementById('youtube-url-input');
       if (input?.value.trim()) this.loadYouTube(input.value.trim());
     });
     document.getElementById('btn-yt-close')?.addEventListener('click', () => this.closeYouTube());
+
+    document.getElementById('spotify-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('spotify-url-input');
+      if (input?.value.trim()) this.loadSpotify(input.value.trim());
+    });
   }
 
   renderAll() {
-    this.renderDock();
+    this.renderPlaybackState();
+    this.updateProgressUI();
     this.renderMuteBtn();
-    this.renderMixer();
-    this.renderMusicCategories();
-    this.renderBuiltinTracks();
-    this.renderLocalTracks();
     this.renderMusicControls();
+    this.renderOriginalsList();
+    this.renderFavoritesList();
+    this.renderLocalTracks();
+    this.renderMixer();
     this.updateActiveAmbienceCount();
   }
 
-  renderDock() {
+  renderPlaybackState() {
+    const track = this.getCurrentTrack();
+    const favs = store.get().audio.favorites || [];
+    const isFav = track && favs.includes(track.id);
+    const coverSrc = track?.cover
+      ? (track.cover.startsWith('http') || track.cover.startsWith('blob:') || track.cover.startsWith('./') ? track.cover : `./${track.cover}`)
+      : './assets/audio/covers/under-the-aurora.webp';
+
+    // Dock
+    const dockCover = document.getElementById('dock-cover-img');
     const titleEl = document.getElementById('dock-track-title');
     const subEl = document.getElementById('dock-track-sub');
-    const iconEl = document.getElementById('dock-play-icon');
+    const dockIcon = document.getElementById('dock-play-icon');
+    const dockFav = document.getElementById('dock-fav-btn');
 
-    if (this.sourceMode === 'local' && this.localTracks[this.localIndex]) {
-      const t = this.localTracks[this.localIndex];
-      if (titleEl) titleEl.textContent = t.name;
-      if (subEl) subEl.textContent = 'Local Audio File';
-    } else {
-      const t = this.getCurrentBuiltinTrack();
-      if (titleEl) titleEl.textContent = t.title;
-      if (subEl) subEl.textContent = `${t.category} · Built-in Synth`;
+    if (dockCover) dockCover.src = coverSrc;
+    if (titleEl) titleEl.textContent = track?.title || 'Under the Aurora';
+    if (subEl) subEl.textContent = `${track?.artist || 'Noctelle Originals'} · ${track?.genre || 'Lo-fi'}`;
+
+    const playSvg = this.isMusicPlaying
+      ? '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>'
+      : '<path d="M8 5.14v14l11-7-11-7Z"/>';
+    if (dockIcon) dockIcon.innerHTML = playSvg;
+    if (dockFav) {
+      dockFav.classList.toggle('is-favorited', Boolean(isFav));
+      dockFav.setAttribute('aria-pressed', String(Boolean(isFav)));
     }
 
-    if (iconEl) {
-      iconEl.innerHTML = this.isMusicPlaying
-        ? '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>'
-        : '<path d="M8 5.14v14l11-7-11-7Z"/>';
+    // Expanded Hero Player
+    const expCover = document.getElementById('exp-cover-img');
+    const expTitle = document.getElementById('exp-track-title');
+    const expSub = document.getElementById('exp-track-sub');
+    const expIcon = document.getElementById('exp-play-icon');
+    const expFav = document.getElementById('exp-fav-btn');
+
+    if (expCover) expCover.src = coverSrc;
+    if (expTitle) expTitle.textContent = track?.title || 'Under the Aurora';
+    if (expSub) expSub.textContent = `${track?.artist || 'Noctelle Originals'} · ${track?.genre || 'Lo-fi'}`;
+    if (expIcon) expIcon.innerHTML = playSvg;
+    if (expFav) {
+      expFav.classList.toggle('is-favorited', Boolean(isFav));
+      expFav.setAttribute('aria-pressed', String(Boolean(isFav)));
     }
+  }
+
+  updateProgressUI() {
+    const track = this.getCurrentTrack();
+    const dur = Number.isFinite(this.musicEl.duration) && this.musicEl.duration > 0
+      ? this.musicEl.duration
+      : track?.durationSeconds || 0;
+    const cur = this.musicEl.currentTime || 0;
+    const permille = dur > 0 ? Math.min(1000, Math.round((cur / dur) * 1000)) : 0;
+
+    const dockSeek = document.getElementById('dock-seek-slider');
+    const expSeek = document.getElementById('exp-seek-slider');
+    const curEl = document.getElementById('exp-time-current');
+    const durEl = document.getElementById('exp-time-duration');
+    const dockTimeEl = document.getElementById('dock-time-label');
+
+    if (dockSeek) dockSeek.value = String(permille);
+    if (expSeek) expSeek.value = String(permille);
+    if (curEl) curEl.textContent = formatTrackTime(cur);
+    if (durEl) durEl.textContent = formatTrackTime(dur);
+    if (dockTimeEl) dockTimeEl.textContent = `${formatTrackTime(cur)} / ${formatTrackTime(dur)}`;
   }
 
   renderMuteBtn() {
@@ -777,81 +848,87 @@ export class AudioEngine {
     const shuf = document.getElementById('btn-music-shuffle');
     const rep = document.getElementById('btn-music-repeat');
     if (shuf) {
-      shuf.setAttribute('aria-pressed', String(a.shuffle));
-      shuf.classList.toggle('btn-primary', a.shuffle);
-      shuf.classList.toggle('btn-subtle', !a.shuffle);
+      shuf.setAttribute('aria-pressed', String(Boolean(a.shuffle)));
+      shuf.classList.toggle('active', Boolean(a.shuffle));
     }
     if (rep) {
-      rep.setAttribute('aria-pressed', String(a.repeat));
-      rep.classList.toggle('btn-primary', a.repeat);
-      rep.classList.toggle('btn-subtle', !a.repeat);
+      rep.setAttribute('aria-pressed', String(Boolean(a.repeat)));
+      rep.classList.toggle('active', Boolean(a.repeat));
     }
   }
 
-  renderMusicCategories() {
-    const wrap = document.getElementById('music-category-pills');
-    if (!wrap) return;
-    const activeCat = store.get().audio.musicCategory || 'All';
-    wrap.innerHTML = MUSIC_CATEGORIES.map(
-      (c) => `<button class="filter-pill ${c === activeCat ? 'active' : ''}" data-mcat="${c}">${c}</button>`
-    ).join('');
-    wrap.querySelectorAll('[data-mcat]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        store.update((s) => {
-          s.audio.musicCategory = btn.dataset.mcat;
-        }, 'audio');
-        this.renderMusicCategories();
-        this.renderBuiltinTracks();
-      });
-    });
-  }
+  renderTrackListInto(containerEl, list, emptyMsg) {
+    if (!containerEl) return;
+    if (!list.length) {
+      containerEl.innerHTML = `<div class="empty-state">${emptyMsg}</div>`;
+      return;
+    }
+    const current = this.getCurrentTrack();
+    const favs = store.get().audio.favorites || [];
 
-  renderBuiltinTracks() {
-    const list = document.getElementById('builtin-track-list');
-    if (!list) return;
-    const current = this.getCurrentBuiltinTrack();
-    const tracks = this.getFilteredBuiltinTracks();
-    list.innerHTML = tracks
+    containerEl.innerHTML = list
       .map((t) => {
-        const active = this.sourceMode === 'builtin' && t.id === current.id;
+        const active = this.sourceMode === 'originals' && t.id === current?.id;
+        const isFav = favs.includes(t.id);
         return `
-          <button class="track-row ${active ? 'active' : ''}" data-builtin-id="${t.id}">
-            <div>
-              <div style="font-size:13.5px; font-weight:500;">${escapeHTML(t.title)}</div>
-              <div class="setting-desc">${escapeHTML(t.category)} · Procedural Synth</div>
-            </div>
-            <span class="setting-desc">${active && this.isMusicPlaying ? 'Playing' : 'Play'}</span>
-          </button>
+          <div class="track-row ${active ? 'active' : ''}">
+            <button class="track-row-main" data-play-track="${t.id}">
+              <img class="track-row-cover" src="./${escapeHTML(t.cover)}" alt="" loading="lazy" />
+              <div class="track-row-info">
+                <div class="track-row-title">${escapeHTML(t.title)}</div>
+                <div class="setting-desc">${escapeHTML(t.artist)} · ${escapeHTML(t.genre)}</div>
+              </div>
+            </button>
+            <span class="setting-desc tabular-nums">${formatTrackTime(t.durationSeconds)}</span>
+            <button class="track-fav-btn ${isFav ? 'is-favorited' : ''}" data-fav-track="${t.id}" aria-label="Favorite ${escapeHTML(t.title)}" aria-pressed="${isFav}">
+              ${isFav ? '♥' : '♡'}
+            </button>
+          </div>
         `;
       })
       .join('');
 
-    list.querySelectorAll('[data-builtin-id]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const idx = BUILTIN_TRACKS.findIndex((t) => t.id === btn.dataset.builtinId);
-        if (idx < 0) return;
-        this.sourceMode = 'builtin';
-        store.update((s) => {
-          s.audio.currentTrackIndex = idx;
-        }, 'audio');
-        this.playMusic();
-        this.renderBuiltinTracks();
+    containerEl.querySelectorAll('[data-play-track]').forEach((btn) => {
+      btn.addEventListener('click', () => this.selectOriginalTrack(btn.dataset.playTrack, true));
+    });
+    containerEl.querySelectorAll('[data-fav-track]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.toggleFavorite(btn.dataset.favTrack);
       });
     });
+  }
+
+  renderOriginalsList() {
+    this.renderTrackListInto(
+      document.getElementById('originals-track-list'),
+      this.tracks,
+      'No Noctelle Originals tracks found.'
+    );
+  }
+
+  renderFavoritesList() {
+    const favs = store.get().audio.favorites || [];
+    const list = this.tracks.filter((t) => favs.includes(t.id));
+    this.renderTrackListInto(
+      document.getElementById('favorites-track-list'),
+      list,
+      'Tap ♡ on any Noctelle Original track to save it to your Favorites.'
+    );
   }
 
   renderLocalTracks() {
     const list = document.getElementById('local-track-list');
     if (!list) return;
     if (!this.localTracks.length) {
-      list.innerHTML = `<div class="empty-state">No local audio imported yet. Click "Import Audio" to load MP3, WAV, or OGG files from your device.</div>`;
+      list.innerHTML = `<div class="empty-state">Import local MP3, WAV, OGG, or M4A files from your device to play them here.</div>`;
       return;
     }
     list.innerHTML = this.localTracks
       .map(
         (t, i) => `
         <button class="track-row ${this.sourceMode === 'local' && i === this.localIndex ? 'active' : ''}" data-local-idx="${i}">
-          <span style="font-size:13.5px; font-weight:500;">${escapeHTML(t.name)}</span>
+          <span style="font-size:13px; font-weight:500;">${escapeHTML(t.title)}</span>
           <span class="setting-desc">${this.sourceMode === 'local' && i === this.localIndex && this.isMusicPlaying ? 'Playing' : 'Play'}</span>
         </button>
       `
@@ -862,8 +939,10 @@ export class AudioEngine {
       btn.addEventListener('click', () => {
         this.sourceMode = 'local';
         this.localIndex = Number(btn.dataset.localIdx);
-        this.playMusic();
-        this.renderLocalTracks();
+        this.musicEl.src = this.localTracks[this.localIndex].src;
+        this.applyVolumes();
+        this.musicEl.play().catch(() => {});
+        this.renderAll();
       });
     });
   }
@@ -871,19 +950,23 @@ export class AudioEngine {
   renderMixer() {
     const grid = document.getElementById('mixer-grid');
     if (!grid) return;
-    const amb = store.get().audio.ambience;
-    grid.innerHTML = AMBIENCE_CHANNELS.map((ch) => {
-      const pct = Math.round((amb[ch.id] || 0) * 100);
-      return `
-        <div class="mixer-channel ${pct > 0 ? 'active' : ''}" data-ch-wrap="${ch.id}">
-          <div class="mixer-channel-head">
-            <label for="amb-${ch.id}">${ch.icon} ${ch.name}</label>
-            <span id="amb-val-${ch.id}" class="mixer-val">${pct}%</span>
+    const ambState = store.get().audio.ambience || {};
+    grid.innerHTML = this.ambienceCatalog
+      .map((ch) => {
+        const pct = Math.round((ambState[ch.id] || 0) * 100);
+        return `
+          <div class="mixer-channel ${pct > 0 ? 'active' : ''}" data-ch-wrap="${ch.id}">
+            <div class="mixer-channel-head">
+              <button class="mixer-toggle-label" data-amb-toggle="${ch.id}" title="Toggle ${escapeHTML(ch.title)}">
+                ${escapeHTML(ch.title)}
+              </button>
+              <span id="amb-val-${ch.id}" class="mixer-val">${pct}%</span>
+            </div>
+            <input id="amb-${ch.id}" class="slider" type="range" min="0" max="100" value="${pct}" data-amb-id="${ch.id}" aria-label="${escapeHTML(ch.title)} volume" />
           </div>
-          <input id="amb-${ch.id}" class="slider" type="range" min="0" max="100" value="${pct}" data-amb-id="${ch.id}" />
-        </div>
-      `;
-    }).join('');
+        `;
+      })
+      .join('');
 
     grid.querySelectorAll('[data-amb-id]').forEach((slider) => {
       slider.addEventListener('input', () => {
@@ -891,9 +974,18 @@ export class AudioEngine {
         const pct = Number(slider.value);
         const valEl = document.getElementById(`amb-val-${id}`);
         if (valEl) valEl.textContent = `${pct}%`;
-        const wrap = grid.querySelector(`[data-ch-wrap="${id}"]`);
-        if (wrap) wrap.classList.toggle('active', pct > 0);
+        grid.querySelector(`[data-ch-wrap="${id}"]`)?.classList.toggle('active', pct > 0);
         this.setAmbienceLevel(id, pct / 100);
+      });
+    });
+
+    grid.querySelectorAll('[data-amb-toggle]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.ambToggle;
+        const cur = store.get().audio.ambience?.[id] || 0;
+        const def = this.ambienceCatalog.find((c) => c.id === id)?.defaultVolume || 0.35;
+        this.setAmbienceLevel(id, cur > 0.01 ? 0 : def);
+        this.renderMixer();
       });
     });
   }

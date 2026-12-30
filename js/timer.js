@@ -19,10 +19,11 @@ export function formatTime(ms) {
 }
 
 export class TimerController {
-  constructor({ onPhaseChange, onSessionComplete, playChime }) {
+  constructor({ onPhaseChange, onSessionComplete, playChime, playSfx }) {
     this.onPhaseChange = onPhaseChange;
     this.onSessionComplete = onSessionComplete;
     this.playChime = playChime;
+    this.playSfx = playSfx;
     this.intervalId = null;
 
     this.displayEl = document.getElementById('timer-display');
@@ -128,10 +129,18 @@ export class TimerController {
   setMode(mode) {
     const state = store.get();
     if (state.timer.mode === mode) return;
-    if (state.timer.status === 'running') {
-      showToast('Pause or reset the active timer before switching modes.');
-      return;
+    const isActiveSession =
+      state.timer.status === 'running' ||
+      (state.timer.status === 'paused' &&
+        (state.timer.mode === 'stopwatch'
+          ? state.timer.elapsedMs > 0
+          : state.timer.remainingMs < state.timer.totalMs));
+
+    if (isActiveSession) {
+      const ok = window.confirm('Switch focus method and reset your current active session?');
+      if (!ok) return;
     }
+
     store.update((s) => {
       s.timer.mode = mode;
       s.timer.phase = 'focus';
@@ -170,6 +179,15 @@ export class TimerController {
       Notification.permission === 'default'
     ) {
       Notification.requestPermission().catch(() => {});
+    }
+
+    // If starting a fresh focus session after a previous mission already completed,
+    // cleanly clear the completed mission banner so it doesn't attach to an old 100% mission
+    if (state.mission?.status === 'completed' && !wasBreak) {
+      store.update((s) => {
+        s.mission.status = 'idle';
+        s.mission.id = null;
+      }, 'mission');
     }
 
     store.update((s) => {
@@ -242,6 +260,37 @@ export class TimerController {
     showToast('Break skipped. Ready for your next focus session.');
     this.render();
     this.emitCompanionState('idle');
+  }
+
+  startMissionTimer({ method, sessionMinutes, breakMinutes }) {
+    store.update((s) => {
+      s.timer.mode = method;
+      s.timer.phase = 'focus';
+      s.timer.status = 'idle';
+      s.timer.cycle = 1;
+      s.timer.endTime = null;
+      s.timer.startTime = null;
+      s.timer.sessionId = null;
+      if (method === 'pomodoro') {
+        s.settings.pomodoroFocus = sessionMinutes;
+        s.settings.pomodoroBreak = breakMinutes;
+      } else if (method === 'deep') {
+        s.settings.deepFocus = sessionMinutes;
+        s.settings.deepBreak = breakMinutes;
+      } else if (method === 'custom') {
+        s.settings.customFocus = sessionMinutes;
+        s.settings.customBreak = breakMinutes;
+      }
+      const ms = this.getDurationMs(method, 'focus', s.settings);
+      s.timer.totalMs = ms;
+      s.timer.remainingMs = ms;
+      s.timer.elapsedMs = 0;
+    }, 'timer');
+    if (this.customFocusInput) this.customFocusInput.value = sessionMinutes;
+    if (this.customBreakInput) this.customBreakInput.value = breakMinutes;
+    this.render();
+    this.start();
+    this.emitCompanionState('welcome');
   }
 
   finishStopwatchSession() {
@@ -327,7 +376,31 @@ export class TimerController {
       });
     }
 
-    // Determine next phase
+    // MISSION COMPLETION FIX:
+    // When the active mission reaches 100% target, STOP cleanly in idle state —
+    // NEVER auto-start additional focus or break sessions for a completed mission!
+    if (reward?.missionCompleted) {
+      store.update((s) => {
+        s.timer.phase = 'focus';
+        s.timer.cycle = 1;
+        s.timer.status = 'idle';
+        s.timer.endTime = null;
+        s.timer.sessionId = null;
+        const ms = this.getDurationMs(s.timer.mode, 'focus', s.settings);
+        s.timer.totalMs = ms;
+        s.timer.remainingMs = ms;
+      }, 'timer');
+
+      if (state.settings.notificationsEnabled) {
+        this.playSfx?.('mission-complete');
+      }
+      this.notifyCompletion('Mission complete', reward, completedMinutes);
+      this.onSessionComplete?.(reward);
+      this.render();
+      return;
+    }
+
+    // Determine next phase (normal non-completed mission flow)
     let nextPhase = 'focus';
     let nextCycle = t.cycle;
     if (completedPhase === 'focus') {
@@ -362,7 +435,7 @@ export class TimerController {
     } else {
       showToast('Break finished — ready when you are.');
       this.sendBrowserNotification('Noctelle', 'Break finished. Ready to focus together?');
-      this.emitCompanionState('idle');
+      this.emitCompanionState(store.get().mission?.status === 'completed' ? 'missionComplete' : 'idle');
     }
 
     this.render();
@@ -380,9 +453,8 @@ export class TimerController {
     if (reward) {
       const totalDust = reward.stardustEarned + reward.dailyBonus;
       if (totalDust > 0) msg += ` · +${totalDust} ✦ Stardust`;
-      msg += ` · +${reward.xpEarned} XP`;
-      if (reward.dailyBonus > 0) msg += ' (Daily Goal Bonus!)';
-      if (reward.leveledUp) msg += ` · Level Up!`;
+      if (reward.missionCompleted) msg += ` · Mission Complete!`;
+      else if (reward.dailyBonus > 0) msg += ' (Daily Goal Bonus!)';
     }
     showToast(msg, 'reward', 4800);
     this.sendBrowserNotification('Noctelle', msg);
@@ -441,7 +513,30 @@ export class TimerController {
     this.modeTabs.forEach((tab) => {
       const active = tab.dataset.mode === t.mode;
       tab.classList.toggle('active', active);
-      tab.setAttribute('aria-selected', String(active));
+      tab.setAttribute('aria-checked', String(active));
+    });
+
+    // Update Focus Method Selector trigger label & option durations
+    const methodLabelEl = document.getElementById('focus-method-label');
+    const st = state.settings;
+    const labels = {
+      pomodoro: `Pomodoro · ${st.pomodoroFocus}/${st.pomodoroBreak}m`,
+      deep: `Deep Focus · ${st.deepFocus}/${st.deepBreak}m`,
+      long: `Long · ${st.longSession}m`,
+      custom: `Custom · ${st.customFocus}/${st.customBreak}m`,
+      stopwatch: 'Stopwatch',
+    };
+    if (methodLabelEl) methodLabelEl.textContent = labels[t.mode] || 'Pomodoro';
+
+    const durMap = {
+      pomodoro: `${st.pomodoroFocus}m / ${st.pomodoroBreak}m`,
+      deep: `${st.deepFocus}m / ${st.deepBreak}m`,
+      long: `${st.longSession}m / ${st.longBreak}m`,
+      custom: `${st.customFocus}m / ${st.customBreak}m`,
+    };
+    document.querySelectorAll('[data-dur-mode]').forEach((el) => {
+      const k = el.dataset.durMode;
+      if (durMap[k]) el.textContent = durMap[k];
     });
 
     if (this.customBarEl) {
@@ -466,7 +561,7 @@ export class TimerController {
 
     if (this.cycleTextEl) {
       if (t.mode === 'pomodoro') {
-        this.cycleTextEl.textContent = `Cycle ${t.cycle} of 4`;
+        this.cycleTextEl.textContent = `${t.cycle}/4`;
         this.cycleTextEl.classList.remove('hidden');
       } else {
         this.cycleTextEl.classList.add('hidden');

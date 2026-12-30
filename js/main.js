@@ -3,7 +3,7 @@
    Room Customization, Draggable Timer Widget & Persistent Settings
    ========================================================================== */
 
-import { store } from './store.js';
+import { store, uid } from './store.js';
 import { AtmosphereEngine, SCENES } from './atmosphere.js';
 import {
   SanctuaryRoomEngine,
@@ -15,7 +15,7 @@ import {
 import { TimerController } from './timer.js';
 import { TasksController } from './tasks.js';
 import { CompanionEngine } from './companion.js';
-import { CollectionController } from './rewards.js';
+import { CollectionController, COMPANIONS } from './rewards.js';
 import { AudioEngine } from './audio.js';
 import { StatsController } from './stats.js';
 import { getItemSVG } from './illustrations.js';
@@ -25,6 +25,7 @@ import {
   openPopover,
   closeAllPopovers,
   showToast,
+  escapeHTML,
 } from './ui.js';
 
 const systemDarkMedia = window.matchMedia('(prefers-color-scheme: dark)');
@@ -54,6 +55,7 @@ class NoctelleApp {
 
     this.companion = new CompanionEngine({
       onNavigateToCollection: () => this.switchView('collection'),
+      playSfx: (id) => this.audio.playSfx(id),
     });
 
     this.tasks = new TasksController({
@@ -63,10 +65,11 @@ class NoctelleApp {
     this.timer = new TimerController({
       onPhaseChange: (stateName) => this.companion.setTimerState(stateName),
       onSessionComplete: (reward) => {
-        this.companion.setTimerState('complete');
+        this.companion.setTimerState(reward?.missionCompleted ? 'missionComplete' : 'complete');
         this.showCompletionCelebration(reward);
       },
-      playChime: () => this.audio.playChime(),
+      playChime: () => this.audio.playSfx('session-complete'),
+      playSfx: (id) => this.audio.playSfx(id),
     });
 
     initPopoverDismissal();
@@ -74,21 +77,24 @@ class NoctelleApp {
     this.bindCelebrationOverlay();
     this.bindNavigation();
     this.bindTimerWidget();
+    this.bindMissionUI();
     this.bindRoomCustomization();
     this.bindThemeToggle();
     this.bindSettings();
     this.bindShortcuts();
     this.applyAppearance();
     this.renderRoomCustomization();
+    this.renderMissionUI();
 
     systemDarkMedia.addEventListener('change', () => {
       if (store.get().theme === 'system') this.applyAppearance();
     });
 
     store.subscribe((_, topic) => {
-      if (['appearance', 'room', 'settings', 'import', 'reset'].includes(topic)) {
+      if (['appearance', 'room', 'settings', 'mission', 'rewards', 'companion', 'import', 'reset'].includes(topic)) {
         this.applyAppearance();
         this.renderRoomCustomization();
+        this.renderMissionUI();
         this.syncSettingsInputs();
       }
     });
@@ -151,29 +157,53 @@ class NoctelleApp {
     document.getElementById('btn-open-mixer')?.addEventListener('click', () => openPopover('popover-mixer'));
     document.getElementById('btn-open-music')?.addEventListener('click', () => openPopover('popover-music'));
 
-    document.getElementById('btn-fullscreen-focus')?.addEventListener('click', () => {
-      this.toggleFullscreenFocus();
+    document.getElementById('btn-distraction-free')?.addEventListener('click', () => {
+      this.toggleDistractionFree();
+    });
+
+    document.getElementById('btn-browser-fullscreen')?.addEventListener('click', () => {
+      this.toggleBrowserFullscreen();
+    });
+
+    document.addEventListener('fullscreenchange', () => {
+      const isFs = Boolean(document.fullscreenElement);
+      document.getElementById('btn-browser-fullscreen')?.setAttribute('aria-pressed', String(isFs));
+    });
+
+    // Mobile "More" menu sheet -> Collection / Statistics / Settings
+    document.getElementById('btn-mobile-more')?.addEventListener('click', () => {
+      openPopover('popover-more');
+    });
+    document.querySelectorAll('[data-more-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        closeAllPopovers();
+        this.switchView(btn.dataset.moreView);
+      });
     });
   }
 
-  toggleFullscreenFocus() {
-    const active = document.body.classList.toggle('fullscreen-focus');
-    const btn = document.getElementById('btn-fullscreen-focus');
+  toggleDistractionFree() {
+    const active = document.body.classList.toggle('distraction-free');
+    const btn = document.getElementById('btn-distraction-free');
     btn?.setAttribute('aria-pressed', String(active));
     if (active) {
       this.switchView('focus');
-      if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
-        document.documentElement.requestFullscreen().catch(() => {});
-      }
-    } else if (document.fullscreenElement && document.exitFullscreen) {
-      document.exitFullscreen().catch(() => {});
+      showToast('Distraction-Free Mode on (press D to restore menus)');
     }
   }
 
-  /* ==================== Compact / Expanded / Draggable Timer Widget ==================== */
+  toggleBrowserFullscreen() {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  }
+
+  /* ==================== Focus Method Selector & Draggable Timer Widget ==================== */
   bindTimerWidget() {
     const widget = document.getElementById('timer-widget');
-    const expandBtn = document.getElementById('btn-timer-expand');
+    const methodBtn = document.getElementById('btn-focus-method');
     const expandedPanel = document.getElementById('timer-expanded-panel');
     const handle = document.getElementById('timer-drag-handle');
 
@@ -181,15 +211,24 @@ class NoctelleApp {
       const isExpanded = store.get().timerWidget?.size === 'expanded';
       widget?.classList.toggle('expanded', isExpanded);
       expandedPanel?.classList.toggle('hidden', !isExpanded);
-      expandBtn?.setAttribute('aria-expanded', String(isExpanded));
-      if (expandBtn) expandBtn.textContent = isExpanded ? 'Compact' : 'Modes';
+      methodBtn?.setAttribute('aria-expanded', String(isExpanded));
     };
 
     applyWidgetSize();
-    expandBtn?.addEventListener('click', (e) => {
+    methodBtn?.addEventListener('click', (e) => {
       e.stopPropagation();
       store.update((s) => {
         s.timerWidget.size = s.timerWidget.size === 'expanded' ? 'compact' : 'expanded';
+      }, 'timer');
+      applyWidgetSize();
+    });
+
+    // Auto-collapse method picker after selecting a preset (keep open for Custom so user can edit minutes)
+    expandedPanel?.addEventListener('click', (e) => {
+      const opt = e.target.closest('.method-option');
+      if (!opt || opt.dataset.mode === 'custom') return;
+      store.update((s) => {
+        s.timerWidget.size = 'compact';
       }, 'timer');
       applyWidgetSize();
     });
@@ -230,6 +269,167 @@ class NoctelleApp {
       handle.addEventListener('pointerup', () => {
         dragging = false;
       });
+    }
+  }
+
+  /* ==================== Mission-Based Focus Companion UI ==================== */
+  bindMissionUI() {
+    const form = document.getElementById('mission-setup-form');
+    const methodSel = document.getElementById('mission-method-input');
+    const sessInput = document.getElementById('mission-session-input');
+    const brkInput = document.getElementById('mission-break-input');
+    const durRow = document.getElementById('mission-durations-row');
+    const compSel = document.getElementById('mission-companion-select');
+
+    if (compSel) {
+      compSel.innerHTML = COMPANIONS.map(
+        (c) => `<option value="${c.id}">${c.name} (${c.gait})</option>`
+      ).join('');
+      compSel.value = store.get().companion.activeId || 'cat';
+    }
+
+    methodSel?.addEventListener('change', () => {
+      const m = methodSel.value;
+      const st = store.get().settings;
+      if (durRow) durRow.classList.toggle('hidden', m === 'stopwatch');
+      if (m === 'pomodoro') {
+        if (sessInput) sessInput.value = st.pomodoroFocus;
+        if (brkInput) brkInput.value = st.pomodoroBreak;
+      } else if (m === 'deep') {
+        if (sessInput) sessInput.value = st.deepFocus;
+        if (brkInput) brkInput.value = st.deepBreak;
+      } else if (m === 'custom') {
+        if (sessInput) sessInput.value = st.customFocus;
+        if (brkInput) brkInput.value = st.customBreak;
+      }
+    });
+
+    form?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('mission-name-input')?.value.trim();
+      const targetMinutes = Math.max(1, Math.min(600, Number(document.getElementById('mission-target-input')?.value) || 60));
+      const method = methodSel?.value || 'pomodoro';
+      const sessionMinutes = Math.max(1, Math.min(180, Number(sessInput?.value) || 25));
+      const breakMinutes = Math.max(1, Math.min(60, Number(brkInput?.value) || 5));
+      const companionId = compSel?.value || store.get().companion.activeId || 'cat';
+
+      if (!name) return;
+
+      const missionId = uid('mission');
+      store.update((s) => {
+        s.mission = {
+          id: missionId,
+          name,
+          targetMinutes,
+          focusedMinutes: 0,
+          method,
+          sessionMinutes,
+          breakMinutes,
+          companionId,
+          status: 'active',
+          startedAt: Date.now(),
+          completedAt: null,
+          countedSessionIds: [],
+        };
+        // Lock companion to this mission ID
+        s.companion.activeId = companionId;
+      }, 'mission');
+
+      this.timer.startMissionTimer({ method, sessionMinutes, breakMinutes });
+      this.switchView('focus');
+      const compName = COMPANIONS.find((c) => c.id === companionId)?.name || 'Companion';
+      showToast(`Mission started: ${name} (${targetMinutes}m) with ${compName}!`, 'reward');
+    });
+
+    const handleEndMission = () => {
+      const m = store.get().mission;
+      if (!m || m.status !== 'active') return;
+      if (!window.confirm(`End mission "${m.name}" early? Your companion will be unlocked.`)) return;
+      store.update((s) => {
+        s.mission.status = 'idle';
+        s.mission.id = null;
+      }, 'mission');
+      this.timer.reset();
+      showToast('Mission ended. You can now choose a new companion or mission.');
+    };
+
+    document.getElementById('btn-widget-end-mission')?.addEventListener('click', handleEndMission);
+    document.getElementById('btn-drawer-end-mission')?.addEventListener('click', handleEndMission);
+
+    document.getElementById('btn-drawer-new-mission')?.addEventListener('click', () => {
+      store.update((s) => {
+        s.mission.status = 'idle';
+        s.mission.id = null;
+      }, 'mission');
+      this.companion.setTimerState('idle');
+    });
+  }
+
+  renderMissionUI() {
+    const s = store.get();
+    const m = s.mission || { status: 'idle' };
+    const isActive = m.status === 'active';
+    const isCompleted = m.status === 'completed';
+    const pct = m.targetMinutes > 0 ? Math.min(100, Math.round(((m.focusedMinutes || 0) / m.targetMinutes) * 100)) : 0;
+    const compName = COMPANIONS.find((c) => c.id === m.companionId)?.name || 'Companion';
+
+    // Widget strip
+    document.getElementById('btn-open-mission-setup')?.classList.toggle('hidden', isActive || isCompleted);
+    document.getElementById('widget-mission-active')?.classList.toggle('hidden', !(isActive || isCompleted));
+    const wName = document.getElementById('widget-mission-name');
+    const wPct = document.getElementById('widget-mission-pct');
+    const wFill = document.getElementById('widget-mission-fill');
+    const wMins = document.getElementById('widget-mission-mins');
+    const wEnd = document.getElementById('btn-widget-end-mission');
+    if (wName) wName.textContent = isCompleted ? `✦ ${m.name}` : m.name;
+    if (wPct) wPct.textContent = isCompleted ? '100%' : `${pct}%`;
+    if (wFill) wFill.style.width = `${isCompleted ? 100 : pct}%`;
+    if (wMins) wMins.textContent = `${m.focusedMinutes || 0} / ${m.targetMinutes || 0} min focus`;
+    if (wEnd) wEnd.classList.toggle('hidden', !isActive);
+
+    // Drawer mission card
+    const badge = document.getElementById('mission-status-badge');
+    const drawerActive = document.getElementById('drawer-mission-active');
+    const setupForm = document.getElementById('mission-setup-form');
+    const dTitle = document.getElementById('drawer-mission-title');
+    const dPct = document.getElementById('drawer-mission-pct');
+    const dFill = document.getElementById('drawer-mission-fill');
+    const dMins = document.getElementById('drawer-mission-mins');
+    const dComp = document.getElementById('drawer-mission-companion');
+    const dEnd = document.getElementById('btn-drawer-end-mission');
+    const dNew = document.getElementById('btn-drawer-new-mission');
+
+    if (badge) badge.textContent = isActive ? 'Active Mission' : isCompleted ? 'Mission Complete!' : 'Setup Mission';
+    drawerActive?.classList.toggle('hidden', !(isActive || isCompleted));
+    setupForm?.classList.toggle('hidden', isActive || isCompleted);
+    if (dTitle) dTitle.textContent = m.name || 'Focus Mission';
+    if (dPct) dPct.textContent = `${isCompleted ? 100 : pct}%`;
+    if (dFill) dFill.style.width = `${isCompleted ? 100 : pct}%`;
+    if (dMins) dMins.textContent = `${m.focusedMinutes || 0} / ${m.targetMinutes || 0} min focus`;
+    if (dComp) dComp.textContent = `With ${compName}`;
+    dEnd?.classList.toggle('hidden', !isActive);
+    dNew?.classList.toggle('hidden', !isCompleted);
+
+    // Completed missions history
+    const histEl = document.getElementById('mission-history-list');
+    if (histEl) {
+      const hist = s.missionHistory || [];
+      histEl.innerHTML = hist.length
+        ? hist
+            .slice(0, 10)
+            .map((h) => {
+              const cn = COMPANIONS.find((c) => c.id === h.companionId)?.name || h.companionId;
+              return `
+                <div class="history-row" style="padding:8px 10px;">
+                  <div>
+                    <div style="font-weight:600; font-size:12.5px;">✦ ${escapeHTML(h.name)}</div>
+                    <div class="setting-desc">${h.focusedMinutes} / ${h.targetMinutes}m · With ${escapeHTML(cn)}</div>
+                  </div>
+                  <span class="setting-desc tabular-nums">${escapeHTML(h.date || '')}</span>
+                </div>`;
+            })
+            .join('')
+        : `<div class="empty-state">Complete a focus mission to record it here.</div>`;
     }
   }
 
@@ -381,6 +581,11 @@ class NoctelleApp {
     document.getElementById('btn-celebration-dismiss')?.addEventListener('click', dismiss);
     document.getElementById('btn-celebration-break')?.addEventListener('click', () => {
       dismiss();
+      if (store.get().mission?.status === 'completed') {
+        // Free-roam & Play mode: do NOT start another focus/break timer!
+        this.companion.setTimerState('missionComplete');
+        return;
+      }
       if (store.get().timer.status === 'idle') {
         this.timer.start();
       }
@@ -394,7 +599,9 @@ class NoctelleApp {
     const overlay = document.getElementById('session-complete-overlay');
     if (!overlay) return;
     const state = store.get();
+    const m = state.mission;
     const artEl = document.getElementById('celebration-art');
+    const titleEl = document.getElementById('celebration-title');
     const subEl = document.getElementById('celebration-sub');
     const dustEl = document.getElementById('celebration-stardust');
     const xpEl = document.getElementById('celebration-xp');
@@ -402,29 +609,42 @@ class NoctelleApp {
 
     if (artEl) artEl.innerHTML = getItemSVG(state.companion.activeId || 'cat');
     const totalDust = (reward?.stardustEarned || 0) + (reward?.dailyBonus || 0);
-    const xp = reward?.xpEarned || 0;
     const mins = reward?.durationMinutes ? `${Math.round(reward.durationMinutes * 10) / 10} min` : 'Focus';
 
-    if (subEl) subEl.textContent = `${mins} completed with ${state.companion.name}. Time to stretch and rest together.`;
+    if (titleEl) titleEl.textContent = reward?.missionCompleted ? 'Mission Complete!' : 'Session Complete';
+    if (subEl) {
+      subEl.textContent = reward?.missionCompleted
+        ? `"${m.name}" finished (${m.focusedMinutes}/${m.targetMinutes}m)! Free-roam playground mode is now active.`
+        : `${mins} completed with ${state.companion.name}. Time to rest and play together.`;
+    }
     if (dustEl) dustEl.textContent = `+${totalDust} ✦`;
-    if (xpEl) xpEl.textContent = `+${xp} XP`;
+    if (xpEl) {
+      const pct = m?.targetMinutes > 0 && m.status !== 'idle'
+        ? Math.min(100, Math.round(((m.focusedMinutes || 0) / m.targetMinutes) * 100))
+        : 0;
+      xpEl.textContent = m?.status !== 'idle' ? `${pct}%` : '—';
+    }
 
     if (msEl) {
       const unlocked = reward?.newMilestones || [];
-      if (unlocked.length > 0) {
-        msEl.textContent = `✦ Milestone Unlocked: ${unlocked.map((m) => m.title).join(', ')}`;
+      if (reward?.missionCompleted) {
+        msEl.textContent = `✦ Mission Accomplished: ${m.name} — Companion unlocked & free-roaming!`;
+        msEl.classList.remove('hidden');
+      } else if (unlocked.length > 0) {
+        msEl.textContent = `✦ Milestone Unlocked: ${unlocked.map((x) => x.title).join(', ')}`;
         msEl.classList.remove('hidden');
       } else if (reward?.dailyBonus > 0) {
         msEl.textContent = `✦ Daily Focus Goal Reached! (+${reward.dailyBonus} bonus Stardust)`;
-        msEl.classList.remove('hidden');
-      } else if (reward?.leveledUp) {
-        msEl.textContent = `✦ ${state.companion.name} reached Level ${state.companion.level}!`;
         msEl.classList.remove('hidden');
       } else {
         msEl.classList.add('hidden');
       }
     }
 
+    const primaryBtn = document.getElementById('btn-celebration-break');
+    if (primaryBtn) {
+      primaryBtn.textContent = reward?.missionCompleted ? 'Free-Roam & Play' : 'Start Break';
+    }
     overlay.classList.remove('hidden');
   }
 
@@ -541,8 +761,10 @@ class NoctelleApp {
       if (e.code === 'Space' && this.activeView === 'focus') {
         e.preventDefault();
         this.timer.toggleStartPause();
+      } else if (e.key === 'd' || e.key === 'D') {
+        this.toggleDistractionFree();
       } else if (e.key === 'f' || e.key === 'F') {
-        this.toggleFullscreenFocus();
+        this.toggleBrowserFullscreen();
       } else if (e.key === 'Escape' && this.activeView !== 'focus') {
         this.switchView('focus');
       }

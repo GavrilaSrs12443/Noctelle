@@ -1,14 +1,13 @@
 /* ==========================================================================
-   Noctelle V2 — Expressive 2.5D Virtual Companion & Animation State Machine
-   States: idle | focus | paused | complete | break | pet | return
-   Sub-behaviors: blinking, breathing, ear twitch, tail curl, yawn, stretch,
-                  happy jump, playing with toy, petting reaction, eating treat
+   Noctelle — Mission-Based Companion, Strict Locking & Species Movement
+   States: idle | welcome | focus | paused | complete | break | missionComplete | pet | return
+   Species Gaits: cat/fox/bear (walk), bunny (hop), penguin (waddle), dragon (glide)
    ========================================================================== */
 
 import { store } from './store.js';
-import { COMPANIONS, COLLECTION_ITEMS, xpNeededForLevel } from './rewards.js';
+import { COMPANIONS, COLLECTION_ITEMS } from './rewards.js';
 import { getItemSVG } from './illustrations.js';
-import { showToast } from './ui.js';
+import { showToast, escapeHTML } from './ui.js';
 
 const PALETTES = {
   cat: {
@@ -68,49 +67,281 @@ const PALETTES = {
 };
 
 const STATE_LABELS = {
-  idle: 'Keeping you company',
+  idle: 'Ready for a mission',
+  welcome: 'Ready! Let’s focus together!',
   focus: 'Resting quietly beside you',
   paused: 'Waiting calmly',
-  complete: 'Stretching & celebrating!',
-  break: 'Playful break time',
-  pet: 'Purring happily',
-  return: 'Yawning & settling in...',
+  complete: 'Waking up & stretching!',
+  break: 'Roaming & playing on break',
+  missionComplete: 'Mission Complete! Free-roam mode',
+  pet: 'Happy & cozy',
+  return: 'Returning to rest...',
+};
+
+/* Scene-relative walkable waypoints (normalized to 1672x941 room artwork)
+   Bounded strictly inside the purple rug & resting spots so companions
+   never walk through furniture, desk, armchair, or walls. */
+const SCENE_ASPECT = 1672 / 941;
+const ROOM_WAYPOINTS = {
+  rug_center: { sx: 0.50, sy: 0.83, scale: 1.00 },
+  rug_left: { sx: 0.37, sy: 0.84, scale: 0.96 },
+  rug_right: { sx: 0.63, sy: 0.84, scale: 0.96 },
+  rug_back_left: { sx: 0.42, sy: 0.77, scale: 0.86 },
+  rug_back_right: { sx: 0.58, sy: 0.77, scale: 0.86 },
+  window_bench: { sx: 0.50, sy: 0.56, scale: 0.74 },
+  desk_nook: { sx: 0.24, sy: 0.62, scale: 0.70 },
+};
+const ROAM_WAYPOINT_IDS = ['rug_left', 'rug_right', 'rug_back_left', 'rug_back_right', 'rug_center'];
+
+const LUNAR_CAT_BASE = './assets/companion/lunar-cat/';
+const DEFAULT_LUNAR_CAT_MANIFEST = {
+  frameWidth: 512,
+  frameHeight: 512,
+  anchor: { x: 256, y: 430 },
+  animations: {
+    idle: { sprite: 'sprites/cat-idle.png', frames: 8, frameDurationMs: 180, loop: true },
+    sleep: { sprite: 'sprites/cat-sleep.png', frames: 8, frameDurationMs: 200, loop: true },
+    walk: { sprite: 'sprites/cat-walk.png', frames: 8, frameDurationMs: 120, loop: true },
+    wake: { sprite: 'sprites/cat-wake.png', frames: 8, frameDurationMs: 150, loop: false },
+    play: { sprite: 'sprites/cat-play.png', frames: 8, frameDurationMs: 130, loop: true },
+    happy: { sprite: 'sprites/cat-happy.png', frames: 8, frameDurationMs: 140, loop: false },
+  },
 };
 
 export class CompanionEngine {
-  constructor({ onNavigateToCollection }) {
+  constructor({ onNavigateToCollection, playSfx }) {
     this.onNavigateToCollection = onNavigateToCollection;
+    this.playSfx = playSfx;
+    this.stageEl = document.getElementById('focus-companion-stage');
     this.focusCanvas = document.getElementById('focus-companion-canvas');
     this.roomCanvas = document.getElementById('room-companion-canvas');
     this.focusCtx = this.focusCanvas?.getContext('2d');
     this.roomCtx = this.roomCanvas?.getContext('2d');
 
-    // Animation State Machine
     this.state = 'idle';
     this.baseState = 'idle';
     this.stateTimer = 0;
     this.time = 0;
     this.blinkTimer = 2.4;
     this.isBlinking = false;
-    this.yawnTimer = 8.5;
+    this.yawnTimer = 9.0;
     this.yawnProgress = 0;
     this.particles = [];
     this.toyBall = { active: false, x: 82, y: 12, vx: 0, vy: 0, spin: 0 };
     this.treatAnim = { active: false, timer: 0 };
-    this.walkOffset = 0;
+
+    // Room Movement Waypoint Navigation
+    this.pos = { sx: 0.50, sy: 0.83, scale: 1.0 };
+    this.targetWp = null;
+    this.isMoving = false;
+    this.facing = 1;
+    this.roamWaitTimer = 1.6;
     this.lastFrame = performance.now();
     this.rafId = null;
 
+    // Lunar Cat Sprite Sheet Playback State (Manifest-driven, 512x512, 8 frames horizontal)
+    this.spriteManifest = DEFAULT_LUNAR_CAT_MANIFEST;
+    this.spriteImages = {};
+    this.currentClip = 'idle';
+    this.clipFrame = 0;
+    this.clipElapsedMs = 0;
+    this.clipFinished = false;
+    this.missionHappyDone = false;
+    this.breakSubMode = 'play'; // alternates between 'play' and 'idle' between roams
+
+    this.loadLunarCatSprites();
     this.bindUI();
+    this.syncHomePosition(true);
+    this.hydrateMissionBehavior();
     this.renderMetaUI();
 
+    window.addEventListener('resize', () => this.applyStagePosition(), { passive: true });
     store.subscribe((_, topic) => {
-      if (['companion', 'rewards', 'timer', 'import', 'reset', '*'].includes(topic)) {
+      if (['companion', 'mission', 'room', 'rewards', 'timer', 'import', 'reset', '*'].includes(topic)) {
+        if (topic === 'room') this.syncHomePosition(false);
         this.renderMetaUI();
       }
     });
 
     this.startLoop();
+  }
+
+  async loadLunarCatSprites() {
+    try {
+      const res = await fetch(`${LUNAR_CAT_BASE}animations.json`);
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.animations) this.spriteManifest = json;
+      }
+    } catch {
+      // Keep embedded mirror of animations.json
+    }
+
+    const anims = this.spriteManifest.animations || {};
+    for (const [key, cfg] of Object.entries(anims)) {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = `${LUNAR_CAT_BASE}${cfg.sprite}`;
+      this.spriteImages[key] = img;
+    }
+  }
+
+  getDesiredLunarCatClip() {
+    // 1. Moving between waypoints -> always true walking animation!
+    if (this.isMoving) return 'walk';
+    // 2. Break transition -> wake (plays once, then transitions to break)
+    if (this.state === 'complete') return 'wake';
+    // 3. Mission Complete initial celebration -> happy (plays once, then Free Roam)
+    if (this.state === 'missionComplete' && !this.missionHappyDone) return 'happy';
+    // 4. Welcome / Pet / Treat -> happy (plays once)
+    if (this.state === 'welcome' || this.state === 'pet') return 'happy';
+    // 5. Focus / Return -> sleep
+    if (this.state === 'focus' || this.state === 'return') return 'sleep';
+    // 6. Break & Mission Complete Free-Roam stationary -> play or idle
+    if (this.state === 'break' || this.state === 'missionComplete') {
+      return this.breakSubMode === 'play' ? 'play' : 'idle';
+    }
+    // 7. Default Idle / Paused -> idle
+    return 'idle';
+  }
+
+  advanceSpriteClip(dt, reducedMotion) {
+    const desired = this.getDesiredLunarCatClip();
+    if (desired !== this.currentClip) {
+      this.currentClip = desired;
+      this.clipFrame = 0;
+      this.clipElapsedMs = 0;
+      this.clipFinished = false;
+    }
+
+    const cfg = this.spriteManifest.animations?.[this.currentClip];
+    if (!cfg || reducedMotion) return;
+
+    const frameDur =
+      (Array.isArray(cfg.durationsMs) && cfg.durationsMs[this.clipFrame]) ||
+      cfg.frameDurationMs ||
+      150;
+
+    this.clipElapsedMs += dt * 1000;
+    while (this.clipElapsedMs >= frameDur) {
+      this.clipElapsedMs -= frameDur;
+      if (this.clipFrame + 1 < cfg.frames) {
+        this.clipFrame += 1;
+      } else if (cfg.loop) {
+        this.clipFrame = 0;
+      } else {
+        // Non-looping one-shot animation finished!
+        this.clipFrame = cfg.frames - 1;
+        if (!this.clipFinished) {
+          this.clipFinished = true;
+          this.handleOneShotComplete(this.currentClip);
+        }
+        break;
+      }
+    }
+  }
+
+  handleOneShotComplete(clipName) {
+    if (clipName === 'wake' && this.state === 'complete') {
+      this.state = 'break';
+      this.baseState = 'break';
+      this.stateTimer = 0;
+      this.breakSubMode = 'play';
+      this.roamWaitTimer = 2.0;
+      this.renderMetaUI();
+    } else if (clipName === 'happy' && this.state === 'missionComplete') {
+      this.missionHappyDone = true;
+      this.breakSubMode = 'play';
+      this.roamWaitTimer = 1.4;
+      this.renderMetaUI();
+    } else if (clipName === 'happy' && (this.state === 'pet' || this.state === 'welcome')) {
+      this.state = this.baseState;
+      this.stateTimer = 0;
+      this.renderMetaUI();
+    }
+  }
+
+  hydrateMissionBehavior() {
+    const m = store.get().mission;
+    if (m?.status === 'completed') {
+      this.state = 'missionComplete';
+      this.baseState = 'missionComplete';
+      this.missionHappyDone = true;
+      this.roamWaitTimer = 1.2;
+    }
+  }
+
+  getHomeWaypoint() {
+    const spot = store.get().room?.companionSpot || 'rug';
+    if (spot === 'window') return ROOM_WAYPOINTS.window_bench;
+    if (spot === 'desk') return ROOM_WAYPOINTS.desk_nook;
+    return ROOM_WAYPOINTS.rug_center;
+  }
+
+  syncHomePosition(instant = false) {
+    const home = this.getHomeWaypoint();
+    if (instant || !this.stageEl) {
+      this.pos = { ...home };
+      this.targetWp = null;
+      this.isMoving = false;
+      this.applyStagePosition();
+    } else if (!['break', 'missionComplete'].includes(this.state)) {
+      this.walkTo(home);
+    }
+  }
+
+  walkTo(wp) {
+    if (!wp) return;
+    const dx = wp.sx - this.pos.sx;
+    const dy = wp.sy - this.pos.sy;
+    if (Math.hypot(dx, dy) < 0.015) {
+      this.pos = { ...wp };
+      this.targetWp = null;
+      this.isMoving = false;
+      this.applyStagePosition();
+      return;
+    }
+    this.targetWp = { ...wp };
+    this.isMoving = true;
+    if (Math.abs(dx) > 0.005) this.facing = dx > 0 ? 1 : -1;
+  }
+
+  applyStagePosition() {
+    if (!this.stageEl) return;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const isMobile = vw <= 860;
+
+    if (isMobile) {
+      const xPct = 50 + (this.pos.sx - 0.5) * 65;
+      const clampedX = Math.max(24, Math.min(76, xPct));
+      this.stageEl.style.left = `${clampedX}%`;
+      this.stageEl.style.bottom = `${116 + (0.83 - this.pos.sy) * 140}px`;
+      this.stageEl.style.transform = `translateX(-50%) scale(${(this.pos.scale * 0.86).toFixed(3)})`;
+      return;
+    }
+
+    const viewAspect = vw / vh;
+    let renderW = vw;
+    let renderH = vh;
+    let offsetX = 0;
+    let offsetY = 0;
+    if (viewAspect > SCENE_ASPECT) {
+      renderH = vw / SCENE_ASPECT;
+      offsetY = (vh - renderH) / 2;
+    } else {
+      renderW = vh * SCENE_ASPECT;
+      offsetX = (vw - renderW) / 2;
+    }
+
+    const pxX = offsetX + this.pos.sx * renderW;
+    const pxY = offsetY + this.pos.sy * renderH;
+    const safeX = Math.max(170, Math.min(vw - 170, pxX));
+    const safeBottom = Math.max(80, Math.min(vh - 220, vh - pxY));
+
+    this.stageEl.style.left = `${Math.round(safeX)}px`;
+    this.stageEl.style.bottom = `${Math.round(safeBottom)}px`;
+    this.stageEl.style.transform = `translateX(-50%) scale(${this.pos.scale.toFixed(3)})`;
   }
 
   bindUI() {
@@ -147,17 +378,19 @@ export class CompanionEngine {
       if (!card) return;
       const id = card.dataset.rosterId;
       const state = store.get();
-      if (!state.companion.unlockedCompanions.includes(id)) {
-        showToast('Unlock this companion in Collection with Stardust.');
-        this.onNavigateToCollection?.();
+
+      // Enforce strict Companion Locking while a Mission is active!
+      if (state.mission?.status === 'active') {
+        showToast(`Companion is locked to mission "${state.mission.name}". Complete or end the mission first.`, 'error');
         return;
       }
+
       if (state.companion.activeId === id) return;
       store.update((s) => {
         s.companion.activeId = id;
       }, 'companion');
       const comp = COMPANIONS.find((c) => c.id === id);
-      showToast(`${comp?.name || 'Companion'} joined your sanctuary.`);
+      showToast(`${comp?.name || 'Companion'} selected.`);
     });
 
     document.getElementById('btn-goto-collection')?.addEventListener('click', () => {
@@ -166,57 +399,100 @@ export class CompanionEngine {
   }
 
   setTimerState(nextState) {
-    if (nextState === 'return') {
-      this.state = 'return';
+    if (nextState === 'welcome') {
+      this.state = 'welcome';
       this.baseState = 'focus';
       this.stateTimer = 1.6;
-      this.yawnProgress = 1.0; // Cozy yawn as companion curls up for focus
+      this.spawnBurst('star', 10);
+      this.walkTo(this.getHomeWaypoint());
+    } else if (nextState === 'return') {
+      this.state = 'return';
+      this.baseState = 'focus';
+      this.stateTimer = 2.4;
+      this.yawnProgress = 0.95;
+      this.walkTo(this.getHomeWaypoint());
     } else if (nextState === 'complete') {
       this.state = 'complete';
       this.baseState = 'break';
-      this.stateTimer = 3.8;
-      this.spawnBurst('star', 12);
+      this.stateTimer = 2.0; // Safety cap; wake one-shot also advances cleanly at 8*150ms = 1.2s
+      this.yawnProgress = 0.8;
+      this.spawnBurst('star', 10);
+      this.roamWaitTimer = 1.8;
+    } else if (nextState === 'missionComplete') {
+      this.state = 'missionComplete';
+      this.baseState = 'missionComplete';
+      this.missionHappyDone = false; // Play cat-happy.png ONCE, then enter Free Roam!
+      this.stateTimer = 0;
+      this.spawnBurst('star', 16);
+      this.spawnBurst('heart', 8);
+      this.roamWaitTimer = 1.8;
     } else {
       this.state = nextState;
       this.baseState = nextState;
       this.stateTimer = 0;
+      if (nextState === 'break') {
+        this.breakSubMode = 'play';
+        this.roamWaitTimer = 2.2;
+      } else if (nextState === 'focus' || nextState === 'idle') {
+        this.walkTo(this.getHomeWaypoint());
+      }
     }
     this.renderMetaUI();
   }
 
   interact(action) {
+    // Guard against overlapping rapid clicks causing erratic state jumps
+    const now = performance.now();
+    if (this._lastInteractAt && now - this._lastInteractAt < 280) return;
+    this._lastInteractAt = now;
+
     const isFocusing = this.baseState === 'focus';
     const captionEl = document.getElementById('room-state-caption');
 
     if (isFocusing && action !== 'pet') {
-      if (captionEl) captionEl.textContent = 'Resting quietly during focus — full playground unlocks on break.';
+      if (captionEl) captionEl.textContent = 'Resting quietly during focus — full playground unlocks on break or mission completion.';
       this.spawnBurst('heart', 2);
       return;
     }
 
     if (action === 'pet') {
+      this.playSfx?.('pet-reaction');
       if (isFocusing) {
         this.spawnBurst('heart', 2);
       } else {
+        // Keep baseState intact; refresh pet timer smoothly on repeated taps
         this.state = 'pet';
-        this.stateTimer = 2.0;
-        this.spawnBurst('heart', 6);
+        this.stateTimer = 1.8;
+        this.spawnBurst('heart', 5);
       }
     } else if (action === 'play') {
-      this.state = 'break';
-      this.stateTimer = 3.4;
-      this.toyBall = { active: true, x: -78, y: -20, vx: 105, vy: -95, spin: 0 };
+      this.playSfx?.('toy-play');
+      this.state = this.baseState === 'missionComplete' ? 'missionComplete' : 'break';
+      this.missionHappyDone = true;
+      this.breakSubMode = 'play';
+      this.stateTimer = this.baseState === 'missionComplete' ? 0 : 4.2;
+      if (store.get().companion.activeId !== 'cat') {
+        this.toyBall = { active: true, x: -72, y: -18, vx: 98, vy: -92, spin: 0 };
+      }
+      this.roamWaitTimer = 3.2;
       this.spawnBurst('star', 5);
     } else if (action === 'treat') {
+      this.playSfx?.('pet-reaction');
       this.state = 'pet';
-      this.stateTimer = 2.5;
-      this.treatAnim = { active: true, timer: 2.3 };
+      this.stateTimer = 1.6;
+      this.treatAnim = { active: true, timer: 1.6 };
       this.spawnBurst('crumb', 6);
       this.spawnBurst('heart', 4);
     } else if (action === 'toy') {
-      this.state = 'break';
-      this.stateTimer = 3.8;
-      this.toyBall = { active: true, x: 82, y: -24, vx: -98, vy: -115, spin: 0 };
+      this.playSfx?.('toy-play');
+      this.state = this.baseState === 'missionComplete' ? 'missionComplete' : 'break';
+      this.missionHappyDone = true;
+      this.breakSubMode = 'play';
+      this.stateTimer = this.baseState === 'missionComplete' ? 0 : 4.2;
+      if (store.get().companion.activeId !== 'cat') {
+        this.toyBall = { active: true, x: 76, y: -22, vx: -94, vy: -108, spin: 0 };
+      }
+      this.roamWaitTimer = 3.2;
       this.spawnBurst('star', 6);
     }
 
@@ -266,14 +542,12 @@ export class CompanionEngine {
       }
     }
 
-    // Blinking
     this.blinkTimer -= dt;
     if (this.blinkTimer <= 0) {
       this.isBlinking = !this.isBlinking;
       this.blinkTimer = this.isBlinking ? 0.13 : 2.5 + Math.random() * 2.8;
     }
 
-    // Periodic gentle yawn in idle/paused
     if ((this.state === 'idle' || this.state === 'paused') && !reducedMotion) {
       this.yawnTimer -= dt;
       if (this.yawnTimer <= 0) {
@@ -285,7 +559,6 @@ export class CompanionEngine {
       this.yawnProgress = Math.max(0, this.yawnProgress - dt * 0.72);
     }
 
-    // Quiet Zzz particles during focus
     if (this.state === 'focus' && !reducedMotion && Math.random() < dt * 0.5) {
       this.particles.push({
         kind: 'zzz',
@@ -299,15 +572,48 @@ export class CompanionEngine {
       });
     }
 
-    // Playful movement during break (tracks toy if active)
-    if (this.state === 'break' && !reducedMotion) {
-      const targetX = this.toyBall.active ? Math.max(-52, Math.min(52, this.toyBall.x * 0.55)) : Math.sin(this.time * 1.3) * 38;
-      this.walkOffset += (targetX - this.walkOffset) * Math.min(1, dt * 3.5);
-    } else {
-      this.walkOffset *= Math.max(0, 1 - dt * 5);
+    // Autonomous Waypoint Roaming during Break & Mission Complete Free-Roam Mode
+    const canAutoRoam =
+      this.state === 'break' || (this.state === 'missionComplete' && this.missionHappyDone);
+    if (canAutoRoam && !reducedMotion) {
+      if (!this.isMoving) {
+        this.roamWaitTimer -= dt;
+        if (this.roamWaitTimer <= 0) {
+          const nextId = ROAM_WAYPOINT_IDS[Math.floor(Math.random() * ROAM_WAYPOINT_IDS.length)];
+          this.walkTo(ROOM_WAYPOINTS[nextId]);
+          this.breakSubMode = Math.random() > 0.35 ? 'play' : 'idle';
+          this.roamWaitTimer = this.state === 'missionComplete' ? 2.4 + Math.random() * 1.6 : 3.2 + Math.random() * 2.0;
+          if (store.get().companion.activeId !== 'cat' && Math.random() > 0.5) {
+            this.toyBall = { active: true, x: this.facing * 60, y: -16, vx: this.facing * 65, vy: -75, spin: 0 };
+          }
+        }
+      }
     }
 
-    // Toy physics
+    // Advance Lunar Cat manifest sprite sheet frame clock
+    if ((store.get().companion.activeId || 'cat') === 'cat') {
+      this.advanceSpriteClip(dt, reducedMotion);
+    }
+
+    // Smooth Waypoint Locomotion
+    if (this.isMoving && this.targetWp && !reducedMotion) {
+      const dx = this.targetWp.sx - this.pos.sx;
+      const dy = this.targetWp.sy - this.pos.sy;
+      const dist = Math.hypot(dx, dy);
+      const compId = store.get().companion.activeId || 'cat';
+      const speed = compId === 'bunny' ? 0.125 : compId === 'penguin' ? 0.08 : 0.1;
+      if (dist <= speed * dt + 0.004) {
+        this.pos = { ...this.targetWp };
+        this.targetWp = null;
+        this.isMoving = false;
+      } else {
+        this.pos.sx += (dx / dist) * speed * dt;
+        this.pos.sy += (dy / dist) * speed * dt;
+        this.pos.scale += (this.targetWp.scale - this.pos.scale) * Math.min(1, dt * 3.5);
+      }
+      this.applyStagePosition();
+    }
+
     if (this.toyBall.active) {
       this.toyBall.x += this.toyBall.vx * dt;
       this.toyBall.y += this.toyBall.vy * dt;
@@ -318,9 +624,7 @@ export class CompanionEngine {
         this.toyBall.vy *= -0.6;
         this.toyBall.vx *= 0.86;
       }
-      if (Math.abs(this.toyBall.x) > 125) {
-        this.toyBall.vx *= -0.82;
-      }
+      if (Math.abs(this.toyBall.x) > 125) this.toyBall.vx *= -0.82;
       if (Math.abs(this.toyBall.vx) < 4 && Math.abs(this.toyBall.vy) < 8 && this.toyBall.y >= 17) {
         this.toyBall.active = false;
       }
@@ -342,7 +646,41 @@ export class CompanionEngine {
   }
 
   drawActiveCanvases(state) {
-    // V3: In-room companion is always alive in the sanctuary!
+    const previewImg = document.getElementById('focus-companion-preview-img');
+    const roomPreviewImg = document.getElementById('room-companion-preview-img');
+    const compId = state.companion.activeId || 'cat';
+
+    if (compId === 'cat') {
+      const spriteImg = this.spriteImages[this.currentClip];
+      const spriteReady = Boolean(spriteImg && spriteImg.complete && spriteImg.naturalWidth > 0);
+
+      // Hide static fallback img as soon as the live animated sprite sheet is ready
+      if (previewImg) previewImg.classList.toggle('hidden', spriteReady);
+      if (roomPreviewImg) roomPreviewImg.classList.toggle('hidden', spriteReady);
+
+      if (this.focusCtx) {
+        if (spriteReady) {
+          this.renderLunarCatSprite(this.focusCtx, this.focusCanvas.width, this.focusCanvas.height, spriteImg, false);
+        } else {
+          this.renderOverlayOnly(this.focusCtx, this.focusCanvas.width, this.focusCanvas.height, state);
+        }
+      }
+
+      const roomView = document.getElementById('view-companion');
+      if (this.roomCtx && roomView?.classList.contains('active')) {
+        if (spriteReady) {
+          this.renderLunarCatSprite(this.roomCtx, this.roomCanvas.width, this.roomCanvas.height, spriteImg, true);
+        } else {
+          this.renderOverlayOnly(this.roomCtx, this.roomCanvas.width, this.roomCanvas.height, state);
+        }
+      }
+      return;
+    }
+
+    // Non-cat species use their preserved Canvas 2D rig
+    if (previewImg) previewImg.classList.add('hidden');
+    if (roomPreviewImg) roomPreviewImg.classList.add('hidden');
+
     if (this.focusCtx) {
       this.renderScene(this.focusCtx, this.focusCanvas.width, this.focusCanvas.height, state, false);
     }
@@ -352,9 +690,68 @@ export class CompanionEngine {
     }
   }
 
+  /* Renders Lunar Cat 512x512 horizontal sprite sheet using exact manifest anchor (256, 430).
+     Maintains identical display scale and floor baseline across all 6 animations.
+     No extra yarn ball is drawn because cat-play.png already includes its yarn ball. */
+  renderLunarCatSprite(ctx, w, h, img, isRoom) {
+    ctx.clearRect(0, 0, w, h);
+    const fw = this.spriteManifest.frameWidth || 512;
+    const fh = this.spriteManifest.frameHeight || 512;
+    const ax = this.spriteManifest.anchor?.x ?? 256;
+    const ay = this.spriteManifest.anchor?.y ?? 430;
+
+    const drawScale = isRoom ? 1.12 : 0.88;
+    const dw = fw * drawScale;
+    const dh = fh * drawScale;
+    const groundX = w / 2;
+    const groundY = isRoom ? h * 0.84 : h * 0.89;
+    const flipX = !isRoom && this.isMoving && this.facing === -1 ? -1 : 1;
+
+    ctx.save();
+    ctx.translate(groundX, groundY);
+    if (flipX === -1) ctx.scale(-1, 1);
+    ctx.drawImage(
+      img,
+      this.clipFrame * fw,
+      0,
+      fw,
+      fh,
+      -ax * drawScale,
+      -ay * drawScale,
+      dw,
+      dh
+    );
+    ctx.restore();
+
+    // Soft emotion/sleep/treat particles ONLY (never an extra yarn ball!)
+    if (this.particles.length > 0 || this.treatAnim.active) {
+      ctx.save();
+      ctx.translate(w / 2, h * 0.62);
+      ctx.scale(isRoom ? 1.6 : 1.35, isRoom ? 1.6 : 1.35);
+      if (this.treatAnim.active) {
+        const chomp = Math.sin(this.time * 14) * 2;
+        ctx.fillStyle = '#E5C888';
+        ctx.beginPath();
+        ctx.arc(-52, 8 + chomp, 7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      this.drawParticles(ctx);
+      ctx.restore();
+    }
+  }
+
+  renderOverlayOnly(ctx, w, h) {
+    ctx.clearRect(0, 0, w, h);
+    if (!this.particles.length) return;
+    ctx.save();
+    ctx.translate(w / 2, h * 0.62);
+    ctx.scale(1.35, 1.35);
+    this.drawParticles(ctx);
+    ctx.restore();
+  }
+
   renderScene(ctx, w, h, state, isRoom) {
     ctx.clearRect(0, 0, w, h);
-    // V2: Much more generous, charismatic scale on both Focus & Room stages
     const scale = isRoom ? 1.85 : 1.58;
     const cx = w / 2;
     const cy = isRoom ? h * 0.65 : h * 0.67;
@@ -367,86 +764,92 @@ export class CompanionEngine {
     const pal = PALETTES[compId] || PALETTES.cat;
     const equipped = state.companion.equipped || {};
 
-    // 1. Sanctuary Floor Moonlight Aura
-    const floorGlow = ctx.createRadialGradient(0, 30, 8, 0, 30, 148);
-    floorGlow.addColorStop(0, 'rgba(136, 119, 199, 0.26)');
-    floorGlow.addColorStop(0.55, 'rgba(128, 188, 232, 0.09)');
-    floorGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = floorGlow;
-    ctx.beginPath();
-    ctx.ellipse(0, 30, 148, 40, 0, 0, Math.PI * 2);
-    ctx.fill();
+    if (isRoom) this.drawDecor(ctx, equipped.decor, isRoom);
+    if (isRoom || !this.isMoving) this.drawBed(ctx, equipped.bed);
 
-    // 2. Room Decor (only inside Companion preview canvas; in-room sanctuary renders decor physically!)
-    if (isRoom) {
-      this.drawDecor(ctx, equipped.decor, isRoom);
-    }
-
-    // 3. Bed / Cushion
-    this.drawBed(ctx, equipped.bed);
-
-    // 4. Expressive State Transform
-    let tx = this.walkOffset;
+    // Species-Specific Movement & Behavior Transforms
     let ty = 0;
     let sx = 1;
     let sy = 1;
     let tilt = 0;
-
     const breath = Math.sin(this.time * (this.state === 'focus' ? 1.6 : 2.5));
-    if (this.state === 'focus' || this.state === 'return') {
+
+    if (this.isMoving) {
+      if (compId === 'bunny') {
+        // Cloud Bunny: Authentic arcing bunny hops!
+        const hopPhase = Math.abs(Math.sin(this.time * 7.2));
+        ty = -hopPhase * 22;
+        sx = this.facing * (hopPhase > 0.35 ? 0.94 : 1.09);
+        sy = hopPhase > 0.35 ? 1.08 : 0.91;
+        tilt = this.facing * (hopPhase > 0.5 ? -0.07 : 0.05);
+      } else if (compId === 'penguin') {
+        // Aurora Penguin: Authentic side-to-side waddling!
+        const wad = Math.sin(this.time * 10.5);
+        ty = -Math.abs(wad) * 5;
+        tilt = wad * 0.16;
+        sx = this.facing;
+      } else if (compId === 'dragon') {
+        // Moon Dragon: Gentle wing-flapping hover glide!
+        ty = -14 - Math.sin(this.time * 6.5) * 7;
+        tilt = this.facing * 0.06;
+        sx = this.facing;
+      } else {
+        // Cat / Fox / Bear: Smooth quadruped walking bob!
+        const stepBob = Math.abs(Math.sin(this.time * 8.5)) * 6.5;
+        ty = -stepBob;
+        tilt = this.facing * Math.sin(this.time * 8.5) * 0.04;
+        sx = this.facing * (1 + breath * 0.015);
+        sy = 1 - breath * 0.015;
+      }
+    } else if (this.state === 'focus' || this.state === 'return') {
       ty = 11;
       sx = 1.07 + breath * 0.022;
       sy = 0.87 - breath * 0.022;
-    } else if (this.state === 'complete') {
-      // Stretch then happy jump
-      if (this.stateTimer > 2.3) {
+    } else if (this.state === 'welcome' || this.state === 'complete' || this.state === 'missionComplete') {
+      if (this.state === 'complete' && this.stateTimer > 2.0) {
         sx = 1.14;
         sy = 0.84;
         ty = 4;
       } else {
-        const hop = Math.abs(Math.sin(this.time * 6.8)) * 22;
+        const hop = Math.abs(Math.sin(this.time * 6.6)) * (compId === 'bunny' ? 24 : 16);
         ty = -hop;
-        sx = 0.95 + (hop > 10 ? -0.05 : 0.06);
-        sy = 1.06 + (hop > 10 ? 0.08 : -0.05);
+        sx = 0.96 + (hop > 8 ? -0.04 : 0.05);
+        sy = 1.05 + (hop > 8 ? 0.06 : -0.04);
       }
     } else if (this.state === 'break') {
-      const hop = Math.abs(Math.sin(this.time * 4.5)) * 10;
+      const hop = Math.abs(Math.sin(this.time * 4.5)) * (compId === 'bunny' ? 14 : 8);
       ty = -hop;
-      tilt = Math.sin(this.time * 2.2) * 0.045;
-      sx = 1 + breath * 0.025;
-      sy = 1 - breath * 0.025;
+      tilt = Math.sin(this.time * 2.4) * 0.05;
+      sx = this.facing * (1 + breath * 0.02);
+      sy = 1 - breath * 0.02;
     } else if (this.state === 'pet') {
-      const bounce = Math.sin(this.time * 8.5) * 3.5;
-      ty = bounce;
+      ty = Math.sin(this.time * 8.5) * 3.5;
       tilt = Math.sin(this.time * 5) * 0.04;
       sx = 1.045;
       sy = 0.955;
     } else {
       sx = 1 + breath * 0.02;
       sy = 1 - breath * 0.02;
-      tilt = Math.sin(this.time * 0.9) * 0.02;
     }
 
-    ctx.save();
-    ctx.translate(tx, ty);
-    ctx.rotate(tilt);
-    ctx.scale(sx, sy);
-
-    // Ambient occlusion shadow
+    // Dynamic contact shadow shrinks slightly when jumping/gliding
+    const shadowScale = Math.max(0.65, 1 + ty * 0.012);
     ctx.fillStyle = 'rgba(6, 9, 20, 0.36)';
     ctx.beginPath();
-    ctx.ellipse(0, 26, 46, 12, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 26, 46 * shadowScale, 12 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
+    ctx.save();
+    ctx.translate(0, ty);
+    ctx.rotate(tilt);
+    ctx.scale(sx, sy);
     this.drawCompanionRig(ctx, compId, pal, equipped.accessory);
     ctx.restore();
 
-    // 5. Interactive Toy
-    if (this.toyBall.active || this.state === 'break') {
+    if (this.toyBall.active || this.state === 'break' || this.state === 'missionComplete') {
       this.drawToy(ctx, equipped.toy);
     }
 
-    // 6. Treat Visual
     if (this.treatAnim.active) {
       const chomp = Math.sin(this.time * 14) * 2;
       ctx.save();
@@ -455,14 +858,9 @@ export class CompanionEngine {
       ctx.beginPath();
       ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#FFF7DE';
-      ctx.beginPath();
-      ctx.arc(-2, -2, 2.5, 0, Math.PI * 2);
-      ctx.fill();
       ctx.restore();
     }
 
-    // 7. Particles
     this.drawParticles(ctx);
     ctx.restore();
   }
@@ -489,60 +887,29 @@ export class CompanionEngine {
       ctx.beginPath();
       ctx.roundRect(-78, 8, 156, 32, 16);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(128, 188, 232, 0.45)';
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
     } else {
       const g = ctx.createRadialGradient(-10, 15, 8, 0, 24, 84);
-      g.addColorStop(0, 'rgba(232, 227, 250, 0.56)');
-      g.addColorStop(1, 'rgba(122, 110, 178, 0.32)');
+      g.addColorStop(0, 'rgba(232, 227, 250, 0.42)');
+      g.addColorStop(1, 'rgba(122, 110, 178, 0.22)');
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.ellipse(0, 24, 76, 22, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 24, 74, 20, 0, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
   }
 
-  drawDecor(ctx, decorId, isRoom) {
+  drawDecor(ctx, decorId) {
     if (!decorId || decorId === 'none') return;
-    const xPos = isRoom ? -112 : -96;
-    const yPos = isRoom ? -26 : -20;
     ctx.save();
-    ctx.translate(xPos, yPos);
-
+    ctx.translate(-112, -26);
     if (decorId === 'decor_lantern') {
       const sway = Math.sin(this.time * 1.4) * 3;
-      const glow = ctx.createRadialGradient(sway, 0, 4, sway, 0, 42);
-      glow.addColorStop(0, 'rgba(229, 200, 136, 0.55)');
-      glow.addColorStop(1, 'rgba(229, 200, 136, 0)');
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(sway, 0, 42, 0, Math.PI * 2);
-      ctx.fill();
-
       ctx.fillStyle = '#E5C888';
       ctx.beginPath();
       ctx.roundRect(sway - 10, -14, 20, 26, 8);
       ctx.fill();
-      ctx.fillStyle = '#FFF6DC';
-      ctx.globalAlpha = 0.5;
-      ctx.beginPath();
-      ctx.ellipse(sway, -1, 5, 8, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = '#38305A';
-      ctx.fillRect(sway - 7, -17, 14, 4);
-      ctx.fillRect(sway - 6, 11, 12, 3);
     } else if (decorId === 'decor_crystal') {
-      const glow = ctx.createRadialGradient(0, 6, 4, 0, 6, 38);
-      glow.addColorStop(0, 'rgba(136, 119, 199, 0.5)');
-      glow.addColorStop(1, 'rgba(136, 119, 199, 0)');
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(0, 6, 38, 0, Math.PI * 2);
-      ctx.fill();
-
       ctx.fillStyle = '#8877C7';
       ctx.beginPath();
       ctx.moveTo(0, -19);
@@ -552,51 +919,13 @@ export class CompanionEngine {
       ctx.lineTo(-12, 4);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = 'rgba(241, 239, 250, 0.38)';
-      ctx.beginPath();
-      ctx.moveTo(0, -19);
-      ctx.lineTo(5, 4);
-      ctx.lineTo(-2, 18);
-      ctx.lineTo(-8, 4);
-      ctx.closePath();
-      ctx.fill();
-    } else if (decorId === 'decor_telescope') {
-      ctx.strokeStyle = '#8C85B2';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(0, 10);
-      ctx.lineTo(-12, 36);
-      ctx.moveTo(0, 10);
-      ctx.lineTo(12, 36);
-      ctx.stroke();
-      ctx.save();
-      ctx.rotate(-0.45);
-      ctx.fillStyle = '#E5C888';
-      ctx.beginPath();
-      ctx.roundRect(-18, -2, 36, 10, 4);
-      ctx.fill();
-      ctx.restore();
-    } else if (decorId === 'decor_books') {
-      ctx.fillStyle = '#4B427A';
-      ctx.beginPath();
-      ctx.roundRect(-16, 16, 34, 9, 3);
-      ctx.fill();
-      ctx.fillStyle = '#5F7DA8';
-      ctx.beginPath();
-      ctx.roundRect(-13, 8, 28, 8, 3);
-      ctx.fill();
-      ctx.fillStyle = '#E5C888';
-      ctx.beginPath();
-      ctx.roundRect(-9, 1, 20, 7, 3);
-      ctx.fill();
     }
     ctx.restore();
   }
 
   drawCompanionRig(ctx, compId, pal, accessoryId) {
-    const tailWave = Math.sin(this.time * (this.state === 'break' ? 5.2 : 2.1));
+    const tailWave = Math.sin(this.time * (this.isMoving ? 6.5 : 2.1));
 
-    // Tail
     if (compId === 'cat' || compId === 'fox' || compId === 'dragon') {
       ctx.save();
       ctx.strokeStyle = pal.base;
@@ -604,14 +933,7 @@ export class CompanionEngine {
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(28, 8);
-      ctx.bezierCurveTo(
-        58,
-        6 + tailWave * 10,
-        64,
-        -24 + tailWave * 14,
-        45 + tailWave * 6,
-        -35
-      );
+      ctx.bezierCurveTo(58, 6 + tailWave * 10, 64, -24 + tailWave * 14, 45 + tailWave * 6, -35);
       ctx.stroke();
       if (compId === 'fox' || compId === 'cat') {
         ctx.fillStyle = pal.accent;
@@ -622,14 +944,13 @@ export class CompanionEngine {
       ctx.restore();
     }
 
-    // Dragon wings
     if (compId === 'dragon') {
-      const flap = Math.sin(this.time * (this.state === 'break' ? 7.2 : 2.2)) * 0.18;
+      const flap = Math.sin(this.time * (this.isMoving ? 10 : 2.4)) * 0.28;
       for (const dir of [-1, 1]) {
         ctx.save();
         ctx.translate(dir * 30, -8);
         ctx.rotate(dir * (0.25 + flap));
-        ctx.fillStyle = 'rgba(128, 188, 232, 0.62)';
+        ctx.fillStyle = 'rgba(128, 188, 232, 0.65)';
         ctx.beginPath();
         ctx.moveTo(0, 0);
         ctx.quadraticCurveTo(dir * 28, -26, dir * 34, -2);
@@ -640,7 +961,6 @@ export class CompanionEngine {
       }
     }
 
-    // Body (rich volumetric 2.5D shading)
     const bodyGrad = ctx.createRadialGradient(-12, -20, 8, 0, -2, 56);
     bodyGrad.addColorStop(0, pal.highlight);
     bodyGrad.addColorStop(0.65, pal.base);
@@ -650,7 +970,6 @@ export class CompanionEngine {
     ctx.ellipse(0, 2, 42, 34, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Fluffy chest / belly patch
     ctx.fillStyle = pal.belly;
     ctx.globalAlpha = compId === 'penguin' ? 0.94 : 0.52;
     ctx.beginPath();
@@ -658,7 +977,6 @@ export class CompanionEngine {
     ctx.fill();
     ctx.globalAlpha = 1;
 
-    // Head
     const headY = this.state === 'focus' ? -13 : -24;
     const headGrad = ctx.createRadialGradient(-10, headY - 12, 6, 0, headY, 42);
     headGrad.addColorStop(0, pal.highlight);
@@ -673,7 +991,6 @@ export class CompanionEngine {
     ctx.ellipse(0, headY, 35, 29.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Subtle Lunar Cat forehead crescent mark
     if (compId === 'cat') {
       ctx.save();
       ctx.fillStyle = 'rgba(229, 200, 136, 0.85)';
@@ -687,25 +1004,41 @@ export class CompanionEngine {
       ctx.restore();
     }
 
-    // Soft rim light on top of head
-    ctx.strokeStyle = 'rgba(245, 242, 255, 0.24)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(0, headY, 31.5, -Math.PI * 0.84, -Math.PI * 0.22);
-    ctx.stroke();
-
-    // Face
     this.drawFace(ctx, compId, pal, headY);
 
-    // Paws / Flippers (stretched forward when stretching on complete)
+    // Species-Specific Limb Animation
     ctx.fillStyle = pal.highlight;
     if (compId === 'penguin') {
+      const waddle = this.isMoving ? Math.sin(this.time * 10.5) * 0.34 : 0;
       ctx.beginPath();
-      ctx.ellipse(-36, 4, 9, 18, 0.35, 0, Math.PI * 2);
-      ctx.ellipse(36, 4, 9, 18, -0.35, 0, Math.PI * 2);
+      ctx.ellipse(-36, 4, 9, 18, 0.35 + waddle, 0, Math.PI * 2);
+      ctx.ellipse(36, 4, 9, 18, -0.35 - waddle, 0, Math.PI * 2);
+      ctx.fill();
+      // Alternating waddling orange feet
+      const stepL = this.isMoving ? Math.max(0, Math.sin(this.time * 10.5)) * 5 : 0;
+      const stepR = this.isMoving ? Math.max(0, -Math.sin(this.time * 10.5)) * 5 : 0;
+      ctx.fillStyle = '#E5B462';
+      ctx.beginPath();
+      ctx.ellipse(-14, 28 - stepL, 10, 5, 0, 0, Math.PI * 2);
+      ctx.ellipse(14, 28 - stepR, 10, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (this.isMoving && compId === 'bunny') {
+      // Bunny tucking paws during hop
+      const hopPhase = Math.abs(Math.sin(this.time * 7.2));
+      ctx.beginPath();
+      ctx.ellipse(-16, 20 - hopPhase * 6, 11, 7, -0.25 * hopPhase, 0, Math.PI * 2);
+      ctx.ellipse(16, 20 - hopPhase * 6, 11, 7, 0.25 * hopPhase, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (this.isMoving) {
+      const stride = Math.sin(this.time * 9) * 8;
+      const liftL = Math.max(0, Math.cos(this.time * 9)) * 5;
+      const liftR = Math.max(0, -Math.cos(this.time * 9)) * 5;
+      ctx.beginPath();
+      ctx.ellipse(-18 + stride, 22 - liftL, 11, 7.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(18 - stride, 22 - liftR, 11, 7.2, 0, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      const stretchOut = this.state === 'complete' && this.stateTimer > 2.3 ? 9 : 0;
+      const stretchOut = this.state === 'complete' && this.stateTimer > 2.0 ? 9 : 0;
       ctx.beginPath();
       ctx.ellipse(-18 - stretchOut, 22, 11, 7.2, 0, 0, Math.PI * 2);
       ctx.ellipse(18 + stretchOut, 22, 11, 7.2, 0, 0, Math.PI * 2);
@@ -717,10 +1050,11 @@ export class CompanionEngine {
 
   drawEars(ctx, compId, pal, headY, twitch) {
     if (compId === 'penguin') return;
+    const bunnyFlop = compId === 'bunny' && this.isMoving ? Math.sin(this.time * 7.2) * 0.22 : 0;
     for (const dir of [-1, 1]) {
       ctx.save();
       ctx.translate(dir * 21, headY - 20);
-      ctx.rotate(dir === 1 ? twitch : 0);
+      ctx.rotate((dir === 1 ? twitch : 0) + dir * bunnyFlop);
 
       if (compId === 'bunny') {
         ctx.fillStyle = pal.base;
@@ -763,37 +1097,19 @@ export class CompanionEngine {
 
   drawFace(ctx, compId, pal, headY) {
     const sleeping = this.state === 'focus' || this.state === 'return';
-    const happy = this.state === 'pet' || this.state === 'complete';
+    const happy = this.state === 'pet' || this.state === 'complete' || this.state === 'welcome' || this.state === 'missionComplete';
     const yawning = this.yawnProgress > 0.2;
 
-    // Blush cheeks
     ctx.fillStyle = pal.blush;
     ctx.beginPath();
     ctx.ellipse(-19, headY + 6, 7, 4, 0, 0, Math.PI * 2);
     ctx.ellipse(19, headY + 6, 7, 4, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Subtle whiskers for Cat & Fox
-    if (compId === 'cat' || compId === 'fox') {
-      ctx.strokeStyle = 'rgba(241, 239, 250, 0.26)';
-      ctx.lineWidth = 1.2;
-      for (const dir of [-1, 1]) {
-        ctx.beginPath();
-        ctx.moveTo(dir * 22, headY + 4);
-        ctx.lineTo(dir * 33, headY + 2);
-        ctx.moveTo(dir * 22, headY + 8);
-        ctx.lineTo(dir * 32, headY + 9);
-        ctx.stroke();
-      }
-    }
-
-    // Eyes
     ctx.strokeStyle = '#141226';
     ctx.fillStyle = '#141226';
     ctx.lineWidth = 2.4;
     ctx.lineCap = 'round';
-
-    const lookX = this.toyBall.active ? Math.max(-2, Math.min(2, this.toyBall.x * 0.03)) : 0;
 
     for (const ex of [-12.5, 12.5]) {
       if (sleeping || this.isBlinking || yawning) {
@@ -806,19 +1122,16 @@ export class CompanionEngine {
         ctx.stroke();
       } else {
         ctx.beginPath();
-        ctx.arc(ex + lookX, headY - 1, 4.9, 0, Math.PI * 2);
+        ctx.arc(ex, headY - 1, 4.9, 0, Math.PI * 2);
         ctx.fill();
-        // Dual celestial specular highlights
         ctx.fillStyle = '#FFFFFF';
         ctx.beginPath();
-        ctx.arc(ex + lookX - 1.6, headY - 2.8, 1.7, 0, Math.PI * 2);
-        ctx.arc(ex + lookX + 1.5, headY + 0.8, 0.8, 0, Math.PI * 2);
+        ctx.arc(ex - 1.6, headY - 2.8, 1.7, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#141226';
       }
     }
 
-    // Mouth & Nose
     if (compId === 'penguin') {
       ctx.fillStyle = '#E5B462';
       ctx.beginPath();
@@ -894,33 +1207,10 @@ export class CompanionEngine {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(this.toyBall.spin);
-
-    if (toyId === 'toy_bell') {
-      ctx.fillStyle = '#80BCE8';
-      ctx.beginPath();
-      ctx.arc(0, 0, 11.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#F1EFFA';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(-7, 2);
-      ctx.lineTo(7, 2);
-      ctx.stroke();
-    } else if (toyId === 'toy_comet') {
-      ctx.fillStyle = '#E5C888';
-      this.drawStarShape(ctx, 0, 0, 5, 11.5, 5.2);
-    } else {
-      ctx.fillStyle = '#A292E0';
-      ctx.beginPath();
-      ctx.arc(0, 0, 11.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(241, 239, 250, 0.5)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(0, 0, 7, 0.2, 2.4);
-      ctx.arc(0, 0, 5, 3.2, 5.4);
-      ctx.stroke();
-    }
+    ctx.fillStyle = toyId === 'toy_bell' ? '#80BCE8' : toyId === 'toy_comet' ? '#E5C888' : '#A292E0';
+    ctx.beginPath();
+    ctx.arc(0, 0, 11.5, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
@@ -968,43 +1258,66 @@ export class CompanionEngine {
   renderMetaUI() {
     const state = store.get();
     const c = state.companion;
-    const needed = xpNeededForLevel(c.level);
+    const m = state.mission;
+    const isLocked = m?.status === 'active';
+    const speciesObj = COMPANIONS.find((x) => x.id === c.activeId) || COMPANIONS[0];
 
+    // Workspace Companion Nameplate
     const focusNameEl = document.getElementById('focus-companion-name');
+    const focusStageEl = document.getElementById('focus-companion-stage-badge');
     const focusStateEl = document.getElementById('focus-companion-state');
     const breakBarEl = document.getElementById('focus-break-bar');
-    if (focusNameEl) focusNameEl.textContent = c.name;
-    if (focusStateEl) focusStateEl.textContent = STATE_LABELS[this.state] || STATE_LABELS.idle;
-    if (breakBarEl) breakBarEl.classList.toggle('hidden', this.baseState !== 'break');
 
+    if (focusNameEl) focusNameEl.textContent = c.name;
+    if (focusStageEl) {
+      focusStageEl.textContent = isLocked
+        ? `🔒 ${speciesObj.name}`
+        : m?.status === 'completed'
+        ? `✦ ${speciesObj.name}`
+        : speciesObj.name;
+    }
+    if (focusStateEl) focusStateEl.textContent = STATE_LABELS[this.state] || STATE_LABELS.idle;
+    if (breakBarEl) {
+      breakBarEl.classList.toggle('hidden', !['break', 'missionComplete'].includes(this.baseState));
+    }
+
+    // Companion Drawer
     const roomTitle = document.getElementById('room-companion-title');
-    const roomXp = document.getElementById('room-companion-xp');
-    const roomFill = document.getElementById('room-xp-fill');
+    const lockNotice = document.getElementById('companion-lock-notice');
     const nameInput = document.getElementById('companion-name-input');
     const focusNotice = document.getElementById('room-focus-notice');
 
-    if (roomTitle) roomTitle.textContent = `${c.name} · Lv. ${c.level}`;
-    if (roomXp) roomXp.textContent = `${c.xp} / ${needed} XP`;
-    if (roomFill) roomFill.style.width = `${Math.min(100, (c.xp / needed) * 100)}%`;
+    if (roomTitle) roomTitle.textContent = `${c.name} · ${speciesObj.name}`;
+    if (lockNotice) {
+      if (isLocked) {
+        lockNotice.textContent = `🔒 Locked to active mission "${m.name}" (${m.focusedMinutes}/${m.targetMinutes}m). Complete or end the mission to switch companion.`;
+        lockNotice.classList.remove('hidden');
+      } else {
+        lockNotice.classList.add('hidden');
+      }
+    }
     if (nameInput && document.activeElement !== nameInput) nameInput.value = c.name;
     if (focusNotice) {
       focusNotice.textContent =
         this.baseState === 'focus'
-          ? 'Focus session running — interactions stay gentle and quiet.'
-          : 'Break & idle mode — playground interactions fully active.';
+          ? 'Focus session running — companion is resting quietly.'
+          : this.baseState === 'missionComplete'
+          ? 'Mission complete — free-roam playground mode active!'
+          : 'Break & idle mode — playground interactions active.';
     }
 
+    // Companion Selection Roster (disabled/locked when mission is active!)
     const rosterEl = document.getElementById('companion-roster');
     if (rosterEl) {
       rosterEl.innerHTML = COMPANIONS.map((comp) => {
-        const unlocked = c.unlockedCompanions.includes(comp.id);
         const active = c.activeId === comp.id;
+        const disabled = isLocked && !active;
         return `
-          <button class="roster-card ${active ? 'active' : ''} ${unlocked ? '' : 'locked'}" data-roster-id="${comp.id}">
+          <button class="roster-card ${active ? 'active' : ''} ${disabled ? 'locked' : ''}" data-roster-id="${comp.id}" ${disabled ? 'aria-disabled="true"' : ''}>
             <span class="roster-badge">${getItemSVG(comp.id)}</span>
             <span class="roster-info">
               <div class="roster-name">${comp.name}</div>
-              <div class="roster-sub">${active ? 'Active' : unlocked ? 'Ready' : `Locked · ✦ ${comp.cost}`}</div>
+              <div class="roster-sub">${active ? (isLocked ? 'Locked to Mission' : 'Active') : disabled ? 'Locked during mission' : `Gait: ${comp.gait}`}</div>
             </span>
           </button>
         `;

@@ -1,27 +1,27 @@
 /* ==========================================================================
-   Noctelle V2 — Persistent Local Store, State Defaults & JSON Backup
-   Preserves V1 user data seamlessly via deepMerge
+   Noctelle — Persistent Local Store (Mission-Based Focus Companion)
+   Persists active mission, companion lock, timer, tasks, Stardust & room
    ========================================================================== */
 
 const STORAGE_KEY = 'noctelle_state_v1';
 
 export const DEFAULT_STATE = {
-  version: 3,
-  theme: 'dark', // 'dark' | 'light' | 'system'
-  scene: 'aurora', // 'aurora' | 'rainy' | 'cosmic' | 'ocean' | 'enchanted' | 'dawn'
+  version: 5,
+  theme: 'dark',
+  scene: 'aurora',
   reducedMotion: false,
   performanceMode: false,
   tasksRailOpen: false,
 
   room: {
-    lampColor: 'amber', // 'amber' | 'lavender' | 'moonlight' | 'rose'
-    lightingPreset: 'cozy', // 'cozy' | 'dim' | 'bright' | 'focusGlow'
-    cameraView: 'wide', // 'wide' | 'desk' | 'window'
-    companionSpot: 'rug', // 'rug' | 'window' | 'desk'
+    lampColor: 'amber',
+    lightingPreset: 'cozy',
+    cameraView: 'wide',
+    companionSpot: 'rug',
   },
 
   timerWidget: {
-    size: 'compact', // 'compact' | 'expanded'
+    size: 'compact',
     x: null,
     y: null,
   },
@@ -39,6 +39,23 @@ export const DEFAULT_STATE = {
     autoStartNext: false,
     notificationsEnabled: true,
   },
+
+  mission: {
+    id: null,
+    name: '',
+    targetMinutes: 120,
+    focusedMinutes: 0,
+    method: 'pomodoro', // 'pomodoro' | 'deep' | 'custom' | 'stopwatch'
+    sessionMinutes: 25,
+    breakMinutes: 5,
+    companionId: 'cat',
+    status: 'idle', // 'idle' | 'active' | 'completed'
+    startedAt: null,
+    completedAt: null,
+    countedSessionIds: [],
+  },
+
+  missionHistory: [],
 
   timer: {
     mode: 'pomodoro',
@@ -61,9 +78,7 @@ export const DEFAULT_STATE = {
   companion: {
     activeId: 'cat',
     name: 'Lumi',
-    xp: 0,
-    level: 1,
-    unlockedCompanions: ['cat'],
+    unlockedCompanions: ['cat', 'fox', 'bunny', 'penguin', 'bear', 'dragon'],
     equipped: {
       bed: 'bed_cloud',
       toy: 'toy_yarn',
@@ -83,20 +98,17 @@ export const DEFAULT_STATE = {
   audio: {
     masterVolume: 0.75,
     muted: false,
-    musicVolume: 0.65,
+    musicVolume: 0.7,
     shuffle: false,
     repeat: false,
-    currentTrackIndex: 0,
-    musicCategory: 'All',
+    currentTrackId: 'under-the-aurora',
+    favorites: [],
+    spotifyUrl: '',
     ambience: {
       rain: 0,
-      thunder: 0,
-      ocean: 0,
       fireplace: 0,
-      wind: 0,
-      night: 0,
-      coffee: 0,
-      white: 0,
+      ocean: 0,
+      'night-forest': 0,
     },
   },
 
@@ -123,6 +135,24 @@ function deepMerge(target, source) {
   return out;
 }
 
+function normalizeMissionState(state) {
+  // Ensure all 6 companions are available for mission selection
+  state.companion.unlockedCompanions = ['cat', 'fox', 'bunny', 'penguin', 'bear', 'dragon'];
+
+  // Enforce companion lock across page refresh if a mission is active
+  if (state.mission?.status === 'active' && state.mission.id && state.mission.companionId) {
+    state.companion.activeId = state.mission.companionId;
+  }
+  if (!Array.isArray(state.mission.countedSessionIds)) {
+    state.mission.countedSessionIds = [];
+  }
+  if (!Array.isArray(state.missionHistory)) {
+    state.missionHistory = [];
+  }
+  state.version = 5;
+  return state;
+}
+
 class Store {
   constructor() {
     this.state = this.load();
@@ -132,11 +162,11 @@ class Store {
   load() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return structuredClone(DEFAULT_STATE);
+      if (!raw) return normalizeMissionState(structuredClone(DEFAULT_STATE));
       const parsed = JSON.parse(raw);
-      return deepMerge(DEFAULT_STATE, parsed);
+      return normalizeMissionState(deepMerge(DEFAULT_STATE, parsed));
     } catch {
-      return structuredClone(DEFAULT_STATE);
+      return normalizeMissionState(structuredClone(DEFAULT_STATE));
     }
   }
 
@@ -188,7 +218,7 @@ class Store {
     if (!data || typeof data !== 'object' || !data.settings || !data.companion) {
       throw new Error('Invalid Noctelle backup file.');
     }
-    this.state = deepMerge(DEFAULT_STATE, data);
+    this.state = normalizeMissionState(deepMerge(DEFAULT_STATE, data));
     if (this.state.timer.status === 'running') {
       this.state.timer.status = 'paused';
       this.state.timer.endTime = null;
@@ -198,7 +228,7 @@ class Store {
   }
 
   resetAll() {
-    this.state = structuredClone(DEFAULT_STATE);
+    this.state = normalizeMissionState(structuredClone(DEFAULT_STATE));
     this.save();
     this.emit('reset');
   }

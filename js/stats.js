@@ -70,9 +70,9 @@ export class StatsController {
           <div class="stat-sub">Balance: ${s.rewards.stardust} ✦</div>
         </div>
         <div class="stat-metric">
-          <div class="stat-label">Companion Level</div>
-          <div class="stat-value">Lv. ${s.companion.level}</div>
-          <div class="stat-sub">${escapeHTML(s.companion.name)} · ${s.companion.xp} XP</div>
+          <div class="stat-label">Missions Completed</div>
+          <div class="stat-value">${(s.missionHistory || []).length}</div>
+          <div class="stat-sub">${s.mission?.status === 'active' ? `Active: ${escapeHTML(s.mission.name)}` : 'Ready for next mission'}</div>
         </div>
       `;
     }

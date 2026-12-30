@@ -138,13 +138,13 @@
   --room-window-spill: #FCE0C8;
 
   --surface-canvas: #E8E0F6;
-  --surface-glass: rgba(255, 252, 255, 0.78);
-  --surface-glass-strong: rgba(255, 252, 255, 0.91);
-  --surface-glass-hover: rgba(255, 255, 255, 0.9);
+  --surface-glass: rgba(250, 246, 255, 0.72);
+  --surface-glass-strong: rgba(250, 246, 255, 0.84);
+  --surface-glass-hover: rgba(255, 255, 255, 0.88);
   --surface-subtle: rgba(36, 28, 72, 0.065);
   --surface-subtle-hover: rgba(36, 28, 72, 0.12);
-  --surface-elevated: rgba(255, 253, 255, 0.96);
-  --surface-input: rgba(255, 255, 255, 0.86);
+  --surface-elevated: rgba(248, 243, 255, 0.88);
+  --surface-input: rgba(255, 255, 255, 0.76);
 
   --text-primary: #191433;
   --text-secondary: #433D66;

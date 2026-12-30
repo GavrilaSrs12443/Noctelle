@@ -33,13 +33,18 @@
   <!-- LAYER 3: Companion Naturally Integrated Into the Room -->
   <div id="focus-companion-stage" class="companion-in-room">
     <button id="focus-companion-btn" class="companion-canvas-btn" title="Pet your companion" aria-label="Interact with your focus companion">
+      <div class="companion-ground-shadow" aria-hidden="true"></div>
+      <img id="focus-companion-preview-img" class="companion-preview-img" src="./assets/companion/cat-idle-preview.png" alt="" decoding="async" />
       <canvas id="focus-companion-canvas" width="560" height="420"></canvas>
     </button>
-    <div class="companion-status-line">
-      <span id="focus-companion-name" class="companion-name-label">Lumi</span>
-      <span aria-hidden="true">·</span>
-      <span id="focus-companion-state" class="companion-state-tag">Keeping you company</span>
-    </div>
+    <button id="focus-companion-status-btn" class="companion-status-line" data-view="companion" title="View Mission & Companion">
+      <div class="companion-status-top">
+        <span id="focus-companion-name" class="companion-name-label">Lumi</span>
+        <span id="focus-companion-stage-badge" class="companion-stage-chip">Lunar Cat</span>
+        <span aria-hidden="true">·</span>
+        <span id="focus-companion-state" class="companion-state-tag">Ready for a mission</span>
+      </div>
+    </button>
     <div id="focus-break-bar" class="focus-break-bar hidden">
       <button class="btn btn-secondary btn-sm" data-companion-action="pet">Pet</button>
       <button class="btn btn-secondary btn-sm" data-companion-action="play">Play</button>
@@ -78,41 +83,45 @@
         <button id="btn-cycle-theme" class="icon-btn" title="Switch Theme: Dark / Light / System" aria-label="Switch theme mode">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
         </button>
-        <button id="btn-fullscreen-focus" class="icon-btn" title="Distraction-Free Fullscreen (F)" aria-label="Toggle Distraction-Free Fullscreen" aria-pressed="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+        <button id="btn-distraction-free" class="icon-btn" title="Distraction-Free Mode (D) — hide menus" aria-label="Toggle Distraction-Free Mode" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
         </button>
-        <button id="btn-open-settings-top" class="icon-btn" data-view="settings" title="Settings & Backup" aria-label="Open Settings">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.2.7.8 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+        <button id="btn-browser-fullscreen" class="icon-btn" title="Browser Fullscreen (F)" aria-label="Toggle Browser Fullscreen" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
         </button>
       </div>
     </header>
 
-    <!-- Desktop Left Compact Navigation Rail (Icon + Clear Label) -->
+    <!-- Desktop Left Compact Navigation Rail (Always visible in normal & fullscreen modes) -->
     <nav class="nav-rail" aria-label="Main sanctuary navigation">
-      <button class="nav-btn" data-view="focus" aria-current="page" title="Return to full Sanctuary view">
+      <button class="nav-btn" data-view="focus" aria-current="page" title="Focus Sanctuary">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2"/><path d="M9 2h6"/></svg>
         <span>Focus</span>
       </button>
-      <button class="nav-btn" data-view="tasks" title="Manage Focus Tasks">
+      <button class="nav-btn" data-view="tasks" title="Focus Tasks">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>
         <span>Tasks</span>
       </button>
-      <button class="nav-btn" data-view="companion" title="Companion Playground & Identity">
+      <button class="nav-btn" data-view="room" title="Room & Lighting">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9.5Z"/><path d="M9 21v-6h6v6"/></svg>
+        <span>Room</span>
+      </button>
+      <button class="nav-btn" data-view="companion" title="Companion Sanctuary">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 20c4.5 0 8-3 8-7.5 0-2.5-1.1-4.8-2.5-6.5L19 3l-3.5 1.5C14.4 4.2 13.2 4 12 4s-2.4.2-3.5.5L5 3l1.5 3C5.1 7.7 4 10 4 12.5 4 17 7.5 20 12 20Z"/><circle cx="9.5" cy="12" r="1"/><circle cx="14.5" cy="12" r="1"/></svg>
         <span>Companion</span>
       </button>
-      <button class="nav-btn" data-view="collection" title="Stardust Collection Shop">
+      <button class="nav-btn" data-view="collection" title="Stardust Collection">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6-4.5-4.2 6.1-.7L12 2Z"/></svg>
         <span>Collection</span>
       </button>
-      <button class="nav-btn" data-view="statistics" title="Focus Statistics & Milestones">
+      <button class="nav-btn" data-view="statistics" title="Focus Statistics">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 20h16M7 16v-5M12 16V7M17 16v-8"/></svg>
         <span>Statistics</span>
       </button>
       <div class="rail-divider" aria-hidden="true"></div>
-      <button class="nav-btn" data-view="room" title="Customize Room, Lighting & Window Atmosphere">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9.5Z"/><path d="M9 21v-6h6v6"/></svg>
-        <span>Room</span>
+      <button class="nav-btn" data-view="settings" title="Settings & Backup">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.2.7.8 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+        <span>Settings</span>
       </button>
     </nav>
 
@@ -127,18 +136,36 @@
           <span id="timer-cycle-text" class="timer-meta-row">1/4</span>
         </div>
         <div class="timer-widget-tools">
-          <button id="btn-timer-expand" class="timer-widget-mini-btn" aria-expanded="false" title="Expand or compact timer modes">Modes</button>
+          <button id="btn-focus-method" class="method-selector-btn" aria-expanded="false" aria-controls="timer-expanded-panel" title="Select focus method">
+            <span id="focus-method-label">Pomodoro · 25/5m</span>
+            <span class="method-caret" aria-hidden="true">▾</span>
+          </button>
         </div>
       </div>
 
-      <!-- Mode Switcher (Visible in Expanded widget mode) -->
-      <div id="timer-expanded-panel" class="hidden" style="display:flex; flex-direction:column; gap:8px;">
-        <div class="timer-mode-tabs" role="tablist" aria-label="Timer mode">
-          <button class="mode-tab active" role="tab" aria-selected="true" data-mode="pomodoro">Pomodoro</button>
-          <button class="mode-tab" role="tab" aria-selected="false" data-mode="deep">Deep</button>
-          <button class="mode-tab" role="tab" aria-selected="false" data-mode="long">Long</button>
-          <button class="mode-tab" role="tab" aria-selected="false" data-mode="custom">Custom</button>
-          <button class="mode-tab" role="tab" aria-selected="false" data-mode="stopwatch">Stopwatch</button>
+      <!-- Expandable Focus Method Selector Panel -->
+      <div id="timer-expanded-panel" class="method-panel hidden">
+        <div class="method-option-list" role="radiogroup" aria-label="Focus method">
+          <button class="mode-tab method-option active" role="radio" aria-checked="true" data-mode="pomodoro">
+            <span class="method-opt-name">Pomodoro</span>
+            <span class="method-opt-dur" data-dur-mode="pomodoro">25m / 5m</span>
+          </button>
+          <button class="mode-tab method-option" role="radio" aria-checked="false" data-mode="deep">
+            <span class="method-opt-name">Deep Focus</span>
+            <span class="method-opt-dur" data-dur-mode="deep">50m / 10m</span>
+          </button>
+          <button class="mode-tab method-option" role="radio" aria-checked="false" data-mode="long">
+            <span class="method-opt-name">Long Session</span>
+            <span class="method-opt-dur" data-dur-mode="long">90m / 15m</span>
+          </button>
+          <button class="mode-tab method-option" role="radio" aria-checked="false" data-mode="custom">
+            <span class="method-opt-name">Custom Timer</span>
+            <span class="method-opt-dur" data-dur-mode="custom">30m / 5m</span>
+          </button>
+          <button class="mode-tab method-option" role="radio" aria-checked="false" data-mode="stopwatch">
+            <span class="method-opt-name">Stopwatch</span>
+            <span class="method-opt-dur">Open count-up</span>
+          </button>
         </div>
 
         <div id="custom-timer-bar" class="custom-timer-bar hidden">
@@ -150,33 +177,56 @@
         </div>
       </div>
 
-      <!-- Monumental Readable Timer -->
-      <div class="timer-readout-wrap">
-        <h1 id="timer-display" class="timer-digits tabular-nums" aria-live="off">25:00</h1>
-        <div class="timer-progress-track" aria-hidden="true">
-          <div id="timer-progress-fill" class="timer-progress-fill"></div>
+      <!-- Timer Digits & Controls (Always cleanly stacked so digits are NEVER covered!) -->
+      <div class="timer-core-row">
+        <div class="timer-readout-wrap">
+          <h1 id="timer-display" class="timer-digits tabular-nums" aria-live="off">25:00</h1>
+          <div class="timer-progress-track" aria-hidden="true">
+            <div id="timer-progress-fill" class="timer-progress-fill"></div>
+          </div>
+        </div>
+
+        <div class="timer-controls">
+          <button id="btn-timer-primary" class="btn btn-primary" style="flex:1;">Start Focus</button>
+          <button id="btn-timer-reset" class="btn btn-tertiary btn-sm">Reset</button>
+          <button id="btn-timer-skip" class="btn btn-secondary btn-sm hidden">Skip</button>
+          <button id="btn-stopwatch-finish" class="btn btn-secondary btn-sm hidden">Log</button>
         </div>
       </div>
 
-      <!-- Active Task Binding -->
-      <button id="active-task-pill" class="active-task-pill" title="Click to choose active task">
-        <span class="task-dot" aria-hidden="true"></span>
-        <span id="active-task-pill-text" class="active-task-pill-text">No active task selected — click to pick</span>
-      </button>
-
-      <!-- Clear Button Hierarchy -->
-      <div class="timer-controls">
-        <button id="btn-timer-primary" class="btn btn-primary" style="flex:1;">Start Focus</button>
-        <button id="btn-timer-reset" class="btn btn-tertiary btn-sm">Reset</button>
-        <button id="btn-timer-skip" class="btn btn-secondary btn-sm hidden">Skip Break</button>
-        <button id="btn-stopwatch-finish" class="btn btn-secondary btn-sm hidden">Log</button>
+      <!-- Active Mission Total Progress (separate from single-session countdown!) -->
+      <div id="widget-mission-strip" class="widget-mission-strip">
+        <button id="btn-open-mission-setup" class="mission-launch-btn" data-view="companion">
+          <span>✦ Start Focus Mission</span>
+          <span class="setting-desc">Set target &amp; pick companion</span>
+        </button>
+        <div id="widget-mission-active" class="widget-mission-active hidden">
+          <div class="widget-mission-head">
+            <span id="widget-mission-name" class="widget-mission-name">Belajar CPNS</span>
+            <span id="widget-mission-pct" class="tabular-nums" style="color:var(--accent-stardust); font-weight:600;">0%</span>
+          </div>
+          <div class="mission-progress-track" aria-hidden="true">
+            <div id="widget-mission-fill" class="mission-progress-fill"></div>
+          </div>
+          <div class="widget-mission-foot">
+            <span id="widget-mission-mins" class="tabular-nums setting-desc">0 / 120 min focus</span>
+            <button id="btn-widget-end-mission" class="mission-end-link">End</button>
+          </div>
+        </div>
       </div>
 
-      <!-- Calm Daily Goal Progress -->
-      <div class="daily-goal-strip" title="Daily focus goal progress (no streak penalties)">
-        <span id="daily-goal-label" class="tabular-nums">Today: 0 / 60m</span>
-        <div class="daily-goal-bar" aria-hidden="true">
-          <div id="daily-goal-fill" class="daily-goal-fill"></div>
+      <!-- Compact Footer: Active Task + Daily Goal -->
+      <div class="timer-footer-row">
+        <button id="active-task-pill" class="active-task-pill" title="Click to choose active task">
+          <span class="task-dot" aria-hidden="true"></span>
+          <span id="active-task-pill-text" class="active-task-pill-text">Select Task</span>
+        </button>
+
+        <div class="daily-goal-strip" title="Daily focus goal progress (no streak penalties)">
+          <span id="daily-goal-label" class="tabular-nums">Today: 0 / 60m</span>
+          <div class="daily-goal-bar" aria-hidden="true">
+            <div id="daily-goal-fill" class="daily-goal-fill"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -299,47 +349,115 @@
           </div>
         </section>
 
-        <!-- ==================== PANEL: COMPANION ==================== -->
-        <section id="view-companion" class="view-section" aria-label="Companion Playground and Identity">
+        <!-- ==================== PANEL: MISSION & COMPANION ==================== -->
+        <section id="view-companion" class="view-section" aria-label="Focus Mission and Companion">
           <div id="room-focus-notice" class="setting-desc"></div>
           <div class="companion-room-layout">
+            <!-- Mission Setup / Active Mission Progress Card -->
+            <div class="panel-surface form-stack">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                <h3 id="mission-card-heading" class="popover-title">Focus Mission</h3>
+                <span id="mission-status-badge" class="growth-badge">No Active Mission</span>
+              </div>
+
+              <!-- Active Mission Live Status -->
+              <div id="drawer-mission-active" class="form-stack hidden">
+                <div class="mission-live-box">
+                  <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px;">
+                    <strong id="drawer-mission-title" style="font-size:15px;">Belajar CPNS</strong>
+                    <span id="drawer-mission-pct" class="tabular-nums" style="color:var(--accent-stardust); font-weight:600;">0%</span>
+                  </div>
+                  <div class="mission-progress-track" style="height:7px; margin:8px 0;">
+                    <div id="drawer-mission-fill" class="mission-progress-fill"></div>
+                  </div>
+                  <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text-secondary);">
+                    <span id="drawer-mission-mins" class="tabular-nums">0 / 120 min focus</span>
+                    <span id="drawer-mission-companion">With Cloud Bunny</span>
+                  </div>
+                </div>
+                <div style="display:flex; gap:8px;">
+                  <button id="btn-drawer-end-mission" class="btn btn-danger btn-sm">End Mission</button>
+                  <button id="btn-drawer-new-mission" class="btn btn-primary btn-sm hidden">Start New Mission</button>
+                </div>
+              </div>
+
+              <!-- Mission Setup Form -->
+              <form id="mission-setup-form" class="form-stack">
+                <div class="field-group">
+                  <label class="field-label" for="mission-name-input">Mission Name</label>
+                  <input id="mission-name-input" class="input" type="text" placeholder="e.g., Belajar CPNS" maxlength="80" required />
+                </div>
+                <div class="field-row">
+                  <div class="field-group">
+                    <label class="field-label" for="mission-target-input">Target Focus (min)</label>
+                    <input id="mission-target-input" class="input" type="number" min="1" max="600" value="120" required />
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label" for="mission-method-input">Focus Method</label>
+                    <select id="mission-method-input" class="select">
+                      <option value="pomodoro">Pomodoro</option>
+                      <option value="deep">Deep Focus</option>
+                      <option value="custom">Custom Timer</option>
+                      <option value="stopwatch">Stopwatch</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field-row" id="mission-durations-row">
+                  <div class="field-group">
+                    <label class="field-label" for="mission-session-input">Session (min)</label>
+                    <input id="mission-session-input" class="input" type="number" min="1" max="180" value="25" />
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label" for="mission-break-input">Break (min)</label>
+                    <input id="mission-break-input" class="input" type="number" min="1" max="60" value="5" />
+                  </div>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="mission-companion-select">Companion for This Mission</label>
+                  <select id="mission-companion-select" class="select"></select>
+                </div>
+                <button type="submit" class="btn btn-primary">Start Mission</button>
+              </form>
+            </div>
+
+            <!-- Companion Playground Preview -->
             <div class="room-stage-panel">
               <div id="room-canvas-wrap" class="room-canvas-wrap" role="button" tabindex="0" aria-label="Pet your companion">
+                <img id="room-companion-preview-img" class="room-preview-img" src="./assets/companion/cat-idle-preview.png" alt="Lunar Cat" decoding="async" />
                 <canvas id="room-companion-canvas" width="960" height="720"></canvas>
               </div>
-              <div class="companion-xp-wrap">
-                <div class="xp-header">
-                  <span id="room-companion-title" style="font-weight:600; color:var(--text-primary);">Lumi · Lv. 1</span>
-                  <span id="room-companion-xp" class="tabular-nums">0 / 100 XP</span>
-                </div>
-                <div class="xp-bar"><div id="room-xp-fill" class="xp-fill"></div></div>
-              </div>
+              <div id="room-companion-title" style="font-weight:600; font-size:14px; color:var(--text-primary);">Lumi · Lunar Cat</div>
               <div class="playground-actions">
                 <button class="btn btn-primary btn-sm" data-companion-action="pet">Pet</button>
                 <button class="btn btn-secondary btn-sm" data-companion-action="play">Play</button>
                 <button class="btn btn-secondary btn-sm" data-companion-action="treat">Give Treat</button>
                 <button class="btn btn-secondary btn-sm" data-companion-action="toy">Use Toy</button>
               </div>
-              <p id="room-state-caption" class="setting-desc">Playing is always optional — your companion is happy simply resting beside you.</p>
+              <p id="room-state-caption" class="setting-desc">Your chosen companion stays with you until the mission is complete or ended.</p>
             </div>
 
+            <!-- Companion Selection & Locking Notice -->
             <div class="panel-surface form-stack">
-              <h3 class="popover-title">Companion Identity</h3>
+              <h3 class="popover-title">Companion &amp; Name</h3>
+              <div id="companion-lock-notice" class="mission-lock-banner hidden"></div>
               <form id="companion-rename-form" style="display:flex; gap:8px;">
                 <label for="companion-name-input" class="sr-only">Companion name</label>
                 <input id="companion-name-input" class="input" type="text" maxlength="24" placeholder="Name your companion" />
-                <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                <button type="submit" class="btn btn-primary btn-sm">Save Name</button>
               </form>
-              <div class="field-group">
-                <span class="field-label">Choose Companion</span>
-                <div id="companion-roster" class="companion-roster"></div>
-              </div>
+              <div id="companion-roster" class="companion-roster"></div>
             </div>
 
+            <!-- Equipped Gear & Completed Missions -->
             <div class="panel-surface form-stack">
               <h3 class="popover-title">Equipped Sanctuary</h3>
               <div id="equipped-summary" class="form-stack" style="gap:6px; font-size:13px; color:var(--text-secondary);"></div>
-              <button id="btn-goto-collection" class="btn btn-secondary btn-sm">Customize in Collection</button>
+              <button id="btn-goto-collection" class="btn btn-secondary btn-sm">Customize Gear in Collection</button>
+            </div>
+
+            <div class="panel-surface form-stack">
+              <h3 class="popover-title">Completed Missions</h3>
+              <div id="mission-history-list" class="history-list" style="max-height:170px;"></div>
             </div>
           </div>
         </section>
@@ -348,8 +466,7 @@
         <section id="view-collection" class="view-section" aria-label="Stardust Collection">
           <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
             <div id="collection-tabs" class="collection-tabs" style="margin-bottom:0;" role="tablist" aria-label="Collection categories">
-              <button class="filter-pill active" role="tab" aria-selected="true" data-cat="all">All</button>
-              <button class="filter-pill" role="tab" aria-selected="false" data-cat="companion">Companions</button>
+              <button class="filter-pill active" role="tab" aria-selected="true" data-cat="all">All Gear</button>
               <button class="filter-pill" role="tab" aria-selected="false" data-cat="toy">Toys</button>
               <button class="filter-pill" role="tab" aria-selected="false" data-cat="bed">Beds</button>
               <button class="filter-pill" role="tab" aria-selected="false" data-cat="accessory">Accessories</button>
@@ -460,29 +577,37 @@
       </main>
     </aside>
 
-    <!-- Bottom Centered Media Dock -->
+    <!-- Bottom Centered Media Dock (Compact Mini-Player with Real Artwork & Seek) -->
     <footer class="audio-dock" aria-label="Music and ambient sound controls">
       <div class="dock-left">
+        <img id="dock-cover-img" class="dock-cover" src="./assets/audio/covers/under-the-aurora.webp" alt="" />
         <button id="dock-music-toggle" class="icon-btn" title="Play or pause music" aria-label="Play or pause music">
           <svg id="dock-play-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7Z"/></svg>
         </button>
         <div class="dock-transport-sub">
-          <button id="dock-prev" class="icon-btn" title="Previous track" aria-label="Previous track" style="width:32px; height:32px;">
+          <button id="dock-prev" class="icon-btn" title="Previous track" aria-label="Previous track" style="width:30px; height:30px;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 20L9 12l10-8v16zM5 19V5"/></svg>
           </button>
-          <button id="dock-next" class="icon-btn" title="Next track" aria-label="Next track" style="width:32px; height:32px;">
+          <button id="dock-next" class="icon-btn" title="Next track" aria-label="Next track" style="width:30px; height:30px;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4l10 8-10 8V4zM19 5v14"/></svg>
           </button>
         </div>
         <div class="dock-track-meta">
-          <span id="dock-track-title" class="dock-track-title">Midnight Rhodes</span>
-          <span id="dock-track-sub" class="dock-track-sub">Lo-fi · Built-in Synth</span>
+          <div class="dock-title-row">
+            <span id="dock-track-title" class="dock-track-title">Under the Aurora</span>
+            <button id="dock-fav-btn" class="dock-fav-btn" title="Save to Favorites" aria-label="Toggle favorite" aria-pressed="false">♥</button>
+          </div>
+          <div class="dock-seek-row">
+            <span id="dock-track-sub" class="dock-track-sub">Noctelle Originals</span>
+            <span id="dock-time-label" class="dock-time-label tabular-nums">0:00 / 1:30</span>
+          </div>
+          <input id="dock-seek-slider" class="dock-seek-slider" type="range" min="0" max="1000" value="0" aria-label="Seek music progress" />
         </div>
       </div>
 
       <div class="dock-center">
-        <button id="btn-open-music" class="btn btn-secondary btn-sm" title="Open Music & YouTube">
-          <span>Music</span><span class="dock-label-long">&nbsp;&amp; YouTube</span>
+        <button id="btn-open-music" class="btn btn-secondary btn-sm" title="Open Expanded Music Player & Library">
+          <span>Music<span class="dock-label-long"> Player</span></span>
         </button>
         <button id="btn-open-mixer" class="btn btn-secondary btn-sm" title="Open Ambient Sound Mixer">
           <span>Ambience</span>
@@ -501,7 +626,7 @@
       </div>
     </footer>
 
-    <!-- Mobile Bottom Navigation -->
+    <!-- Mobile Bottom Navigation (5 Compact Primary Items, >=44px touch targets) -->
     <nav class="mobile-nav" aria-label="Mobile navigation">
       <button class="nav-btn" data-view="focus" aria-current="page">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2"/></svg>
@@ -519,15 +644,35 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 20c4.5 0 8-3 8-7.5 0-2.5-1.1-4.8-2.5-6.5L19 3l-3.5 1.5C14.4 4.2 13.2 4 12 4s-2.4.2-3.5.5L5 3l1.5 3C5.1 7.7 4 10 4 12.5 4 17 7.5 20 12 20Z"/></svg>
         <span>Pet</span>
       </button>
-      <button class="nav-btn" data-view="collection">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6-4.5-4.2 6.1-.7L12 2Z"/></svg>
-        <span>Shop</span>
-      </button>
-      <button class="nav-btn" data-view="statistics">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 20h16M7 16v-5M12 16V7M17 16v-8"/></svg>
-        <span>Stats</span>
+      <button id="btn-mobile-more" class="nav-btn" aria-haspopup="dialog" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+        <span>More</span>
       </button>
     </nav>
+  </div>
+
+  <!-- ==================== MOBILE MORE MENU SHEET ==================== -->
+  <div id="popover-more" class="popover-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="more-menu-title">
+    <div class="popover-panel" style="max-width:400px;">
+      <div class="popover-header" style="margin-bottom:12px;">
+        <h2 id="more-menu-title" class="popover-title">More</h2>
+        <button class="icon-btn" data-close-popover aria-label="Close more menu">✕</button>
+      </div>
+      <div class="more-menu-list">
+        <button class="more-menu-item" data-more-view="collection">
+          <span>Collection Shop</span>
+          <span class="setting-desc">Unlock companions &amp; decor</span>
+        </button>
+        <button class="more-menu-item" data-more-view="statistics">
+          <span>Statistics &amp; Milestones</span>
+          <span class="setting-desc">Actual focus history &amp; charts</span>
+        </button>
+        <button class="more-menu-item" data-more-view="settings">
+          <span>Settings &amp; Backup</span>
+          <span class="setting-desc">Timer intervals, theme &amp; JSON</span>
+        </button>
+      </div>
+    </div>
   </div>
 
   <!-- ==================== SESSION COMPLETION CELEBRATION OVERLAY ==================== -->
@@ -543,8 +688,8 @@
           <div class="reward-chip-label">Stardust Earned</div>
         </div>
         <div class="reward-chip">
-          <div id="celebration-xp" class="reward-chip-val tabular-nums" style="color:var(--accent-moonlight);">+0 XP</div>
-          <div class="reward-chip-label">Companion XP</div>
+          <div id="celebration-xp" class="reward-chip-val tabular-nums" style="color:var(--accent-moonlight);">0%</div>
+          <div class="reward-chip-label">Mission Progress</div>
         </div>
       </div>
       <div id="celebration-milestone" class="celebration-milestone hidden"></div>
@@ -572,36 +717,78 @@
     </div>
   </div>
 
-  <!-- ==================== POPOVER: MUSIC & YOUTUBE ==================== -->
+  <!-- ==================== POPOVER: EXPANDED MIDNIGHT CELESTIAL MUSIC PLAYER ==================== -->
   <div id="popover-music" class="popover-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="music-modal-title">
-    <div class="popover-panel">
-      <div class="popover-header">
+    <div class="popover-panel music-player-panel">
+      <div class="popover-header" style="margin-bottom:12px;">
         <div>
-          <h2 id="music-modal-title" class="popover-title">Music & YouTube</h2>
-          <p class="setting-desc">Original built-in lo-fi/ambient synth, local audio files, or YouTube playlists.</p>
+          <h2 id="music-modal-title" class="popover-title">Noctelle Music Player</h2>
+          <p class="setting-desc">Noctelle Originals, Favorites, Local Audio, YouTube &amp; Spotify.</p>
         </div>
         <button class="icon-btn" data-close-popover aria-label="Close music player">✕</button>
       </div>
 
-      <div class="music-source-tabs" role="tablist">
-        <button class="filter-pill active" role="tab" aria-selected="true" data-music-tab="builtin">Built-in Synth</button>
-        <button class="filter-pill" role="tab" aria-selected="false" data-music-tab="local">Local Audio</button>
-        <button class="filter-pill" role="tab" aria-selected="false" data-music-tab="youtube">YouTube</button>
-      </div>
+      <!-- Now Playing Hero Card -->
+      <div class="now-playing-card">
+        <img id="exp-cover-img" class="exp-cover-art" src="./assets/audio/covers/under-the-aurora.webp" alt="Album artwork" />
+        <div class="exp-meta-col">
+          <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px;">
+            <div style="min-width:0;">
+              <div id="exp-track-title" class="exp-track-title">Under the Aurora</div>
+              <div id="exp-track-sub" class="setting-desc">Noctelle Originals · Lo-fi</div>
+            </div>
+            <button id="exp-fav-btn" class="track-fav-btn" title="Save to Favorites" aria-label="Toggle favorite" aria-pressed="false">♥</button>
+          </div>
 
-      <div id="music-tab-builtin">
-        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-          <div id="music-category-pills" class="filter-pills"></div>
-          <div style="display:flex; gap:6px;">
-            <button id="btn-music-shuffle" class="btn btn-secondary btn-sm" aria-pressed="false">Shuffle</button>
-            <button id="btn-music-repeat" class="btn btn-secondary btn-sm" aria-pressed="false">Repeat</button>
+          <div class="exp-seek-block">
+            <input id="exp-seek-slider" class="slider" type="range" min="0" max="1000" value="0" aria-label="Seek track position" />
+            <div class="exp-time-row tabular-nums">
+              <span id="exp-time-current">0:00</span>
+              <span id="exp-time-duration">1:30</span>
+            </div>
+          </div>
+
+          <div class="exp-controls-row">
+            <div class="exp-transport">
+              <button id="btn-music-shuffle" class="icon-btn exp-ctrl-btn" title="Shuffle" aria-label="Toggle shuffle" aria-pressed="false">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+              </button>
+              <button id="exp-prev" class="icon-btn exp-ctrl-btn" title="Previous" aria-label="Previous track">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 20L9 12l10-8v16zM5 19V5"/></svg>
+              </button>
+              <button id="exp-play-toggle" class="btn btn-primary exp-play-btn" title="Play or Pause" aria-label="Play or pause">
+                <svg id="exp-play-icon" viewBox="0 0 24 24" fill="currentColor" width="18" height="18" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7Z"/></svg>
+              </button>
+              <button id="exp-next" class="icon-btn exp-ctrl-btn" title="Next" aria-label="Next track">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4l10 8-10 8V4zM19 5v14"/></svg>
+              </button>
+              <button id="btn-music-repeat" class="icon-btn exp-ctrl-btn" title="Repeat track" aria-label="Toggle repeat" aria-pressed="false">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+              </button>
+            </div>
+            <div class="exp-vol-wrap">
+              <label class="setting-desc" for="music-volume-slider">Music</label>
+              <input id="music-volume-slider" class="slider" type="range" min="0" max="100" value="70" />
+            </div>
           </div>
         </div>
-        <div class="field-row" style="margin-bottom:10px; align-items:center;">
-          <label class="field-label" for="music-volume-slider">Music Volume</label>
-          <input id="music-volume-slider" class="slider" type="range" min="0" max="100" value="65" />
-        </div>
-        <div id="builtin-track-list" class="track-list"></div>
+      </div>
+
+      <!-- 5 Library Categories -->
+      <div class="music-source-tabs" role="tablist" aria-label="Music library categories">
+        <button class="filter-pill active" role="tab" aria-selected="true" data-music-tab="originals">Noctelle Originals</button>
+        <button class="filter-pill" role="tab" aria-selected="false" data-music-tab="favorites">Favorites</button>
+        <button class="filter-pill" role="tab" aria-selected="false" data-music-tab="local">Local Music</button>
+        <button class="filter-pill" role="tab" aria-selected="false" data-music-tab="youtube">YouTube</button>
+        <button class="filter-pill" role="tab" aria-selected="false" data-music-tab="spotify">Spotify</button>
+      </div>
+
+      <div id="music-tab-originals">
+        <div id="originals-track-list" class="track-list"></div>
+      </div>
+
+      <div id="music-tab-favorites" class="hidden">
+        <div id="favorites-track-list" class="track-list"></div>
       </div>
 
       <div id="music-tab-local" class="hidden">
@@ -623,7 +810,21 @@
           Uses the official YouTube IFrame Player API. Player remains visible per YouTube Terms of Service.
         </p>
         <div id="youtube-embed-slot" class="yt-player-frame">
-          <span class="setting-desc">Enter a YouTube link above to display the player here.</span>
+          <span class="setting-desc">Enter a YouTube link above to display the official player.</span>
+        </div>
+      </div>
+
+      <div id="music-tab-spotify" class="hidden">
+        <form id="spotify-form" style="display:flex; gap:8px;">
+          <label for="spotify-url-input" class="sr-only">Spotify track, album, or playlist URL</label>
+          <input id="spotify-url-input" class="input" type="url" placeholder="Paste open.spotify.com track, album, or playlist URL..." required />
+          <button type="submit" class="btn btn-primary btn-sm">Embed</button>
+        </form>
+        <p id="spotify-status-msg" class="setting-desc" style="margin-top:8px;">
+          Uses the official Spotify Embed player without extracting audio.
+        </p>
+        <div id="spotify-embed-slot" class="spotify-embed-frame">
+          <span class="setting-desc">Paste any Spotify link above to load the official Spotify player.</span>
         </div>
       </div>
     </div>

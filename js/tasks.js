@@ -309,8 +309,8 @@ export class TasksController {
 
     if (this.activePillText) {
       this.activePillText.textContent = activeTask
-        ? `Focusing on: ${activeTask.title} (${activeTask.completedSessions || 0}/${activeTask.targetSessions})`
-        : 'No active task selected — click to pick a task';
+        ? `${activeTask.title} (${activeTask.completedSessions || 0}/${activeTask.targetSessions})`
+        : 'Select Task';
     }
 
     if (this.summaryEl) {

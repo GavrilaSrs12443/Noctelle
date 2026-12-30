@@ -3,39 +3,37 @@
    Companion sits naturally on the Cozy Rug, Window Seat, or Desk Nook
    ========================================================================== */
 
-/* Live In-Room Companion Stage (Positioned naturally inside the sanctuary, below HUD drawers!) */
+/* Live In-Room Companion Stage — positioned dynamically via scene-relative Room Movement System */
 .companion-in-room {
   position: fixed;
   z-index: 5;
   left: 50%;
-  bottom: 112px;
+  bottom: 84px;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
   pointer-events: none;
-  transition: left 620ms var(--ease-out),
-              bottom 620ms var(--ease-out),
-              transform 620ms var(--ease-out);
+  will-change: left, bottom, transform;
 }
 
-/* Selectable Resting Spots inside the Room */
+/* Selectable Resting Spots inside the Room (matched to room-night/dawn geometry) */
 [data-companion-spot="window"] .companion-in-room {
   left: 50%;
   bottom: 39%;
-  transform: translateX(-50%) scale(0.8);
+  transform: translateX(-50%) scale(0.74);
 }
 
 [data-companion-spot="desk"] .companion-in-room {
-  left: 26%;
-  bottom: 34%;
-  transform: translateX(-50%) scale(0.76);
+  left: 22%;
+  bottom: 33%;
+  transform: translateX(-50%) scale(0.68);
 }
 
 .companion-canvas-btn {
   position: relative;
-  width: 280px;
-  height: 210px;
+  width: 248px;
+  height: 224px;
   border-radius: var(--radius-lg);
   display: grid;
   place-items: center;
@@ -48,19 +46,151 @@
   transform: translateY(-3px);
 }
 
+.companion-ground-shadow {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 158px;
+  height: 30px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(10, 8, 24, 0.58) 0%, rgba(10, 8, 24, 0.22) 55%, transparent 78%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+[data-theme="light"] .companion-ground-shadow {
+  background: radial-gradient(ellipse at center, rgba(64, 46, 94, 0.34) 0%, rgba(64, 46, 94, 0.12) 55%, transparent 78%);
+}
+
+.companion-preview-img {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 214px;
+  height: 214px;
+  object-fit: contain;
+  pointer-events: none;
+  z-index: 1;
+  filter: drop-shadow(0 8px 16px rgba(8, 6, 20, 0.42));
+  transform-origin: center bottom;
+  animation: companionIdleBreath 4.4s ease-in-out infinite;
+  transition: opacity 220ms var(--ease-smooth), filter 260ms var(--ease-smooth);
+}
+
+.companion-preview-img.facing-left {
+  animation-name: companionIdleBreathLeft;
+}
+
+.companion-preview-img.is-resting {
+  filter: drop-shadow(0 6px 14px rgba(8, 6, 20, 0.48)) brightness(0.9);
+  animation-duration: 5.8s;
+}
+
+.companion-preview-img.is-happy {
+  animation: companionHappyBounce 480ms var(--ease-out) infinite;
+}
+
+.companion-preview-img.is-happy.facing-left {
+  animation: companionHappyBounceLeft 480ms var(--ease-out) infinite;
+}
+
+.companion-preview-img.is-stretch {
+  animation: companionStretch 1.1s var(--ease-in-out, ease-in-out) infinite;
+}
+
+.companion-preview-img.is-moving {
+  animation: companionStepBob 420ms ease-in-out infinite;
+}
+
+.companion-preview-img.is-moving.facing-left {
+  animation: companionStepBobLeft 420ms ease-in-out infinite;
+}
+
+.companion-preview-img.hidden {
+  opacity: 0;
+  display: none;
+}
+
+.room-preview-img {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 72%;
+  height: 72%;
+  object-fit: contain;
+  pointer-events: none;
+  z-index: 1;
+  filter: drop-shadow(0 10px 18px rgba(8, 6, 20, 0.42));
+  animation: companionIdleBreathRoom 4.4s ease-in-out infinite;
+}
+
+.room-preview-img.hidden {
+  display: none;
+}
+
+.room-canvas-wrap canvas {
+  position: relative;
+  z-index: 2;
+}
+
+@keyframes companionIdleBreathRoom {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(1.016, 0.986); }
+}
+
+@keyframes companionIdleBreath {
+  0%, 100% { transform: translateX(-50%) scale(1, 1); }
+  50% { transform: translateX(-50%) scale(1.016, 0.986); }
+}
+
+@keyframes companionIdleBreathLeft {
+  0%, 100% { transform: translateX(-50%) scale(-1, 1); }
+  50% { transform: translateX(-50%) scale(-1.016, 0.986); }
+}
+
+@keyframes companionHappyBounce {
+  0%, 100% { transform: translateX(-50%) translateY(0) scale(1, 1); }
+  50% { transform: translateX(-50%) translateY(-9px) scale(1.025, 0.985); }
+}
+
+@keyframes companionHappyBounceLeft {
+  0%, 100% { transform: translateX(-50%) translateY(0) scale(-1, 1); }
+  50% { transform: translateX(-50%) translateY(-9px) scale(-1.025, 0.985); }
+}
+
+@keyframes companionStretch {
+  0%, 100% { transform: translateX(-50%) scale(1, 1); }
+  50% { transform: translateX(-50%) scale(1.06, 0.94); }
+}
+
+@keyframes companionStepBob {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(-5px); }
+}
+
+@keyframes companionStepBobLeft {
+  0%, 100% { transform: translateX(-50%) translateY(0) scaleX(-1); }
+  50% { transform: translateX(-50%) translateY(-5px) scaleX(-1); }
+}
+
 .companion-canvas-btn canvas {
-  width: 280px;
-  height: 210px;
+  position: relative;
+  z-index: 2;
+  width: 248px;
+  height: 224px;
   display: block;
 }
 
 .companion-status-line {
   pointer-events: auto;
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   margin-top: -12px;
-  padding: 4px 12px;
+  padding: 5px 12px 6px;
   border-radius: var(--radius-sm);
   background: var(--surface-glass-strong);
   border: 1px solid var(--border-hairline);
@@ -68,6 +198,151 @@
   font-size: 12px;
   color: var(--text-secondary);
   box-shadow: var(--shadow-soft);
+  transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+
+.companion-status-line:hover {
+  border-color: var(--border-subtle);
+  transform: translateY(-1px);
+}
+
+.companion-status-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.companion-stage-chip {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(140, 122, 212, 0.22);
+  color: var(--accent-stardust);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.companion-mini-xp {
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--surface-subtle-hover);
+  overflow: hidden;
+}
+
+.companion-mini-xp-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-lavender), var(--accent-stardust));
+  transition: width var(--dur-med) var(--ease-out);
+}
+
+/* Mission Setup & Progress Strip inside Focus Widget & Drawer */
+.widget-mission-strip {
+  display: flex;
+  flex-direction: column;
+}
+
+.mission-launch-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: var(--radius-xs);
+  background: rgba(140, 122, 212, 0.13);
+  border: 1px solid rgba(140, 122, 212, 0.3);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.mission-launch-btn:hover {
+  background: rgba(140, 122, 212, 0.22);
+}
+
+.widget-mission-active {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-hairline);
+}
+
+.widget-mission-head,
+.widget-mission-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+}
+
+.widget-mission-name {
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mission-progress-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--surface-subtle-hover);
+  overflow: hidden;
+}
+
+.mission-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-lavender), var(--accent-stardust));
+  transition: width var(--dur-med) var(--ease-out);
+}
+
+.mission-end-link {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-rose);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+.mission-end-link:hover {
+  background: rgba(223, 142, 170, 0.14);
+}
+
+.mission-live-box {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-hairline);
+}
+
+.mission-lock-banner {
+  padding: 9px 12px;
+  border-radius: var(--radius-xs);
+  background: rgba(231, 202, 137, 0.12);
+  border: 1px solid rgba(231, 202, 137, 0.34);
+  font-size: 12px;
+  color: var(--accent-stardust);
+}
+
+.growth-badge {
+  padding: 4px 10px;
+  border-radius: 7px;
+  background: rgba(140, 122, 212, 0.2);
+  border: 1px solid rgba(140, 122, 212, 0.36);
+  color: var(--text-primary);
+  font-size: 11.5px;
+  font-weight: 600;
 }
 
 .companion-name-label {
@@ -244,13 +519,17 @@
   [data-companion-spot="window"] .companion-in-room,
   [data-companion-spot="desk"] .companion-in-room {
     left: 50%;
-    bottom: 132px;
-    transform: translateX(-50%) scale(0.92);
+    bottom: 124px;
+    transform: translateX(-50%) scale(0.88);
   }
   .companion-canvas-btn,
   .companion-canvas-btn canvas {
-    width: 240px;
-    height: 180px;
+    width: 224px;
+    height: 196px;
+  }
+  .companion-preview-img {
+    width: 186px;
+    height: 186px;
   }
 }
 

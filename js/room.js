@@ -309,7 +309,14 @@ export class SanctuaryRoomEngine {
   constructor() {
     this.stageEl = document.getElementById('sanctuary-room-layer');
     if (this.stageEl) {
-      this.stageEl.innerHTML = buildRoomSVG();
+      // Preserve existing SVG room as fallback behind the high-res room artwork layers
+      this.stageEl.innerHTML = `
+        <div class="room-svg-fallback" aria-hidden="true">${buildRoomSVG()}</div>
+        <img id="room-art-night" class="room-art-img room-art-night" src="./assets/room/room-night-preview.png" alt="" decoding="async" />
+        <img id="room-art-dawn" class="room-art-img room-art-dawn" src="./assets/room/room-dawn-preview.png" alt="" decoding="async" />
+        <div class="room-lamp-tint" aria-hidden="true"></div>
+        <div class="room-mood-tint" aria-hidden="true"></div>
+      `;
     }
     this.sync();
     store.subscribe((_, topic) => {

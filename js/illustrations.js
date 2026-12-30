@@ -206,5 +206,8 @@ export const ITEM_SVGS = {
 };
 
 export function getItemSVG(id) {
+  if (id === 'cat') {
+    return `<img src="./assets/companion/cat-idle-preview.png" alt="Lunar Cat" style="width:100%;height:100%;object-fit:contain;display:block;" />`;
+  }
   return ITEM_SVGS[id] || ITEM_SVGS.cat;
 }
