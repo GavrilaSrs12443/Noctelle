@@ -1,0 +1,116 @@
+{
+  "characterId": "lunar-cat",
+  "displayName": "Mochi",
+  "frameWidth": 512,
+  "frameHeight": 512,
+  "anchor": {
+    "x": 256,
+    "y": 430
+  },
+  "layout": "horizontal",
+  "reference": "cat-idle-preview.png",
+  "animations": {
+    "idle": {
+      "sprite": "sprites/cat-idle.png",
+      "preview": "previews/cat-idle.gif",
+      "frames": 8,
+      "frameDurationMs": 180,
+      "durationsMs": [
+        180,
+        180,
+        180,
+        180,
+        180,
+        180,
+        180,
+        180
+      ],
+      "loop": true
+    },
+    "sleep": {
+      "sprite": "sprites/cat-sleep.png",
+      "preview": "previews/cat-sleep.gif",
+      "frames": 8,
+      "frameDurationMs": 200,
+      "durationsMs": [
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200
+      ],
+      "loop": true
+    },
+    "walk": {
+      "sprite": "sprites/cat-walk.png",
+      "preview": "previews/cat-walk.gif",
+      "frames": 8,
+      "frameDurationMs": 120,
+      "durationsMs": [
+        120,
+        120,
+        120,
+        120,
+        120,
+        120,
+        120,
+        120
+      ],
+      "loop": true
+    },
+    "wake": {
+      "sprite": "sprites/cat-wake.png",
+      "preview": "previews/cat-wake.gif",
+      "frames": 8,
+      "frameDurationMs": 150,
+      "durationsMs": [
+        150,
+        150,
+        150,
+        150,
+        150,
+        150,
+        150,
+        150
+      ],
+      "loop": false
+    },
+    "play": {
+      "sprite": "sprites/cat-play.png",
+      "preview": "previews/cat-play.gif",
+      "frames": 8,
+      "frameDurationMs": 130,
+      "durationsMs": [
+        130,
+        130,
+        130,
+        130,
+        130,
+        130,
+        130,
+        130
+      ],
+      "loop": true
+    },
+    "happy": {
+      "sprite": "sprites/cat-happy.png",
+      "preview": "previews/cat-happy.gif",
+      "frames": 8,
+      "frameDurationMs": 140,
+      "durationsMs": [
+        140,
+        140,
+        140,
+        140,
+        140,
+        140,
+        140,
+        140
+      ],
+      "loop": false
+    }
+  }
+}
