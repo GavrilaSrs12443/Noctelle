@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "album": "Noctelle Originals — Volume 1",
+  "tracks": [
+    {
+      "id": "under-the-aurora",
+      "title": "Under the Aurora",
+      "src": "assets/audio/music/under-the-aurora.mp3",
+      "durationSeconds": 90.04,
+      "artist": "Noctelle Originals",
+      "genre": "Lo-fi",
+      "cover": "assets/audio/covers/under-the-aurora.webp"
+    },
+    {
+      "id": "mochis-nap",
+      "title": "Mochi’s Nap",
+      "src": "assets/audio/music/mochis-nap.mp3",
+      "durationSeconds": 75.05,
+      "artist": "Noctelle Originals",
+      "genre": "Lo-fi",
+      "cover": "assets/audio/covers/mochis-nap.webp"
+    },
+    {
+      "id": "midnight-windows",
+      "title": "Midnight Windows",
+      "src": "assets/audio/music/midnight-windows.mp3",
+      "durationSeconds": 58.23,
+      "artist": "Noctelle Originals",
+      "genre": "Ambient Piano",
+      "cover": "assets/audio/covers/midnight-windows.webp"
+    },
+    {
+      "id": "between-the-stars",
+      "title": "Between the Stars",
+      "src": "assets/audio/music/between-the-stars.mp3",
+      "durationSeconds": 80.04,
+      "artist": "Noctelle Originals",
+      "genre": "Space Ambient",
+      "cover": "assets/audio/covers/between-the-stars.webp"
+    },
+    {
+      "id": "lavender-morning",
+      "title": "Lavender Morning",
+      "src": "assets/audio/music/lavender-morning.mp3",
+      "durationSeconds": 90.04,
+      "artist": "Noctelle Originals",
+      "genre": "Soft Piano",
+      "cover": "assets/audio/covers/lavender-morning.webp"
+    },
+    {
+      "id": "little-break",
+      "title": "Little Break",
+      "src": "assets/audio/music/little-break.mp3",
+      "durationSeconds": 60.45,
+      "artist": "Noctelle Originals",
+      "genre": "Chill Lo-fi",
+      "cover": "assets/audio/covers/little-break.webp"
+    }
+  ],
+  "ambience": [
+    {
+      "id": "rain",
+      "title": "Rain",
+      "src": "assets/audio/ambience/rain.mp3",
+      "durationSeconds": 30.04,
+      "loop": true,
+      "defaultVolume": 0.35
+    },
+    {
+      "id": "fireplace",
+      "title": "Fireplace",
+      "src": "assets/audio/ambience/fireplace.mp3",
+      "durationSeconds": 30.04,
+      "loop": true,
+      "defaultVolume": 0.35
+    },
+    {
+      "id": "ocean",
+      "title": "Ocean Waves",
+      "src": "assets/audio/ambience/ocean.mp3",
+      "durationSeconds": 30.04,
+      "loop": true,
+      "defaultVolume": 0.35
+    },
+    {
+      "id": "night-forest",
+      "title": "Night Forest",
+      "src": "assets/audio/ambience/night-forest.mp3",
+      "durationSeconds": 30.04,
+      "loop": true,
+      "defaultVolume": 0.35
+    }
+  ],
+  "sfx": [
+    {
+      "id": "session-complete",
+      "title": "Session Complete",
+      "src": "assets/audio/sfx/session-complete.mp3",
+      "durationSeconds": 2.14
+    },
+    {
+      "id": "mission-complete",
+      "title": "Mission Complete",
+      "src": "assets/audio/sfx/mission-complete.mp3",
+      "durationSeconds": 3.53
+    },
+    {
+      "id": "pet-reaction",
+      "title": "Pet Reaction",
+      "src": "assets/audio/sfx/pet-reaction.mp3",
+      "durationSeconds": 2.53
+    },
+    {
+      "id": "toy-play",
+      "title": "Toy Play",
+      "src": "assets/audio/sfx/toy-play.mp3",
+      "durationSeconds": 2.85
+    }
+  ]
+}
