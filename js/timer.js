@@ -1,0 +1,496 @@
+/* ==========================================================================
+   Noctelle — Timestamp-Accurate Timer, Pomodoro & Stopwatch Engine
+   Survives tab throttling, backgrounding, and full page refresh
+   ========================================================================== */
+
+import { store, uid } from './store.js';
+import { awardFocusSession } from './rewards.js';
+import { showToast } from './ui.js';
+
+export function formatTime(ms) {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  if (hrs > 0) {
+    return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+export class TimerController {
+  constructor({ onPhaseChange, onSessionComplete, playChime }) {
+    this.onPhaseChange = onPhaseChange;
+    this.onSessionComplete = onSessionComplete;
+    this.playChime = playChime;
+    this.intervalId = null;
+
+    this.displayEl = document.getElementById('timer-display');
+    this.progressEl = document.getElementById('timer-progress-fill');
+    this.phaseBadgeEl = document.getElementById('timer-phase-badge');
+    this.phaseTextEl = document.getElementById('timer-phase-text');
+    this.cycleTextEl = document.getElementById('timer-cycle-text');
+    this.primaryBtn = document.getElementById('btn-timer-primary');
+    this.resetBtn = document.getElementById('btn-timer-reset');
+    this.skipBtn = document.getElementById('btn-timer-skip');
+    this.stopwatchFinishBtn = document.getElementById('btn-stopwatch-finish');
+    this.customBarEl = document.getElementById('custom-timer-bar');
+    this.customFocusInput = document.getElementById('custom-focus-min');
+    this.customBreakInput = document.getElementById('custom-break-min');
+    this.applyCustomBtn = document.getElementById('btn-apply-custom');
+    this.modeTabs = document.querySelectorAll('.mode-tab');
+
+    this.bindEvents();
+    this.hydrate();
+    this.startLoop();
+
+    store.subscribe((_, topic) => {
+      if (['settings', 'import', 'reset', 'tasks'].includes(topic)) {
+        if (topic === 'settings' && store.get().timer.status === 'idle') {
+          this.syncIdleDuration();
+        }
+        this.render();
+      }
+    });
+  }
+
+  bindEvents() {
+    this.modeTabs.forEach((tab) => {
+      tab.addEventListener('click', () => this.setMode(tab.dataset.mode));
+    });
+
+    this.primaryBtn?.addEventListener('click', () => this.toggleStartPause());
+    this.resetBtn?.addEventListener('click', () => this.reset());
+    this.skipBtn?.addEventListener('click', () => this.skipBreak());
+    this.stopwatchFinishBtn?.addEventListener('click', () => this.finishStopwatchSession());
+
+    this.applyCustomBtn?.addEventListener('click', () => {
+      const f = Math.min(180, Math.max(1, Number(this.customFocusInput.value) || 30));
+      const b = Math.min(60, Math.max(1, Number(this.customBreakInput.value) || 5));
+      store.update((s) => {
+        s.settings.customFocus = f;
+        s.settings.customBreak = b;
+        if (s.timer.mode === 'custom' && s.timer.status === 'idle') {
+          const mins = s.timer.phase === 'focus' ? f : b;
+          s.timer.totalMs = mins * 60 * 1000;
+          s.timer.remainingMs = mins * 60 * 1000;
+        }
+      }, 'timer');
+      showToast(`Custom timer set to ${f}m focus / ${b}m break.`);
+      this.render();
+    });
+
+    // Resync immediately when returning to tab
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) this.tick();
+    });
+  }
+
+  getDurationMs(mode, phase, settings) {
+    if (mode === 'stopwatch') return 0;
+    if (mode === 'deep') {
+      return (phase === 'focus' ? settings.deepFocus : settings.deepBreak) * 60 * 1000;
+    }
+    if (mode === 'long') {
+      return (phase === 'focus' ? settings.longSession : settings.longBreak) * 60 * 1000;
+    }
+    if (mode === 'custom') {
+      return (phase === 'focus' ? settings.customFocus : settings.customBreak) * 60 * 1000;
+    }
+    // pomodoro
+    if (phase === 'longBreak') return settings.longBreak * 60 * 1000;
+    if (phase === 'break') return settings.pomodoroBreak * 60 * 1000;
+    return settings.pomodoroFocus * 60 * 1000;
+  }
+
+  syncIdleDuration() {
+    store.update((s) => {
+      if (s.timer.status !== 'idle') return;
+      const ms = this.getDurationMs(s.timer.mode, s.timer.phase, s.settings);
+      s.timer.totalMs = ms;
+      s.timer.remainingMs = ms;
+      s.timer.elapsedMs = 0;
+    }, 'timer');
+  }
+
+  hydrate() {
+    const t = store.get().timer;
+    if (this.customFocusInput) this.customFocusInput.value = store.get().settings.customFocus;
+    if (this.customBreakInput) this.customBreakInput.value = store.get().settings.customBreak;
+
+    if (t.status === 'running') {
+      this.tick();
+    }
+    this.render();
+    this.emitCompanionState();
+  }
+
+  setMode(mode) {
+    const state = store.get();
+    if (state.timer.mode === mode) return;
+    if (state.timer.status === 'running') {
+      showToast('Pause or reset the active timer before switching modes.');
+      return;
+    }
+    store.update((s) => {
+      s.timer.mode = mode;
+      s.timer.phase = 'focus';
+      s.timer.status = 'idle';
+      s.timer.cycle = 1;
+      s.timer.endTime = null;
+      s.timer.startTime = null;
+      s.timer.sessionId = null;
+      const ms = this.getDurationMs(mode, 'focus', s.settings);
+      s.timer.totalMs = ms;
+      s.timer.remainingMs = ms;
+      s.timer.elapsedMs = 0;
+    }, 'timer');
+    this.render();
+    this.emitCompanionState();
+  }
+
+  toggleStartPause() {
+    const t = store.get().timer;
+    if (t.status === 'running') {
+      this.pause();
+    } else {
+      this.start();
+    }
+  }
+
+  start() {
+    const state = store.get();
+    const now = Date.now();
+    const wasBreak = state.timer.phase !== 'focus';
+
+    // Request notification permission gently on user gesture if enabled
+    if (
+      state.settings.notificationsEnabled &&
+      'Notification' in window &&
+      Notification.permission === 'default'
+    ) {
+      Notification.requestPermission().catch(() => {});
+    }
+
+    store.update((s) => {
+      const t = s.timer;
+      if (!t.sessionId) {
+        t.sessionId = uid('sess');
+      }
+      if (t.mode === 'stopwatch') {
+        t.startTime = now - (t.elapsedMs || 0);
+      } else {
+        const rem = t.status === 'paused' ? t.remainingMs : t.totalMs;
+        t.remainingMs = rem;
+        t.endTime = now + rem;
+      }
+      t.status = 'running';
+    }, 'timer');
+
+    this.render();
+    this.emitCompanionState(wasBreak ? 'break' : 'return');
+  }
+
+  pause() {
+    const now = Date.now();
+    store.update((s) => {
+      const t = s.timer;
+      if (t.status !== 'running') return;
+      if (t.mode === 'stopwatch') {
+        t.elapsedMs = Math.max(0, now - (t.startTime || now));
+        t.startTime = null;
+      } else {
+        t.remainingMs = Math.max(0, (t.endTime || now) - now);
+        t.endTime = null;
+      }
+      t.status = 'paused';
+    }, 'timer');
+
+    this.render();
+    this.emitCompanionState('paused');
+  }
+
+  reset() {
+    store.update((s) => {
+      const t = s.timer;
+      t.status = 'idle';
+      t.endTime = null;
+      t.startTime = null;
+      t.sessionId = null;
+      const ms = this.getDurationMs(t.mode, t.phase, s.settings);
+      t.totalMs = ms;
+      t.remainingMs = ms;
+      t.elapsedMs = 0;
+    }, 'timer');
+
+    this.render();
+    this.emitCompanionState('idle');
+  }
+
+  skipBreak() {
+    const state = store.get();
+    if (state.timer.phase === 'focus') return;
+    store.update((s) => {
+      s.timer.phase = 'focus';
+      s.timer.status = 'idle';
+      s.timer.endTime = null;
+      s.timer.sessionId = null;
+      const ms = this.getDurationMs(s.timer.mode, 'focus', s.settings);
+      s.timer.totalMs = ms;
+      s.timer.remainingMs = ms;
+    }, 'timer');
+    showToast('Break skipped. Ready for your next focus session.');
+    this.render();
+    this.emitCompanionState('idle');
+  }
+
+  finishStopwatchSession() {
+    const state = store.get();
+    const t = state.timer;
+    if (t.mode !== 'stopwatch') return;
+    const now = Date.now();
+    const elapsed = t.status === 'running' ? Math.max(0, now - (t.startTime || now)) : t.elapsedMs;
+    const minutes = elapsed / 60000;
+
+    if (minutes < 1) {
+      showToast('Focus for at least 1 minute before logging a stopwatch session.');
+      return;
+    }
+
+    const sessionId = t.sessionId || uid('sess');
+    const activeTask = state.tasks.find((task) => task.id === t.activeTaskId);
+    const reward = awardFocusSession({
+      sessionId,
+      durationMinutes: minutes,
+      mode: 'stopwatch',
+      taskId: activeTask?.id,
+      taskTitle: activeTask?.title,
+      category: activeTask?.category,
+    });
+
+    store.update((s) => {
+      s.timer.status = 'idle';
+      s.timer.elapsedMs = 0;
+      s.timer.startTime = null;
+      s.timer.sessionId = null;
+    }, 'timer');
+
+    this.notifyCompletion('Stopwatch session logged', reward, minutes);
+    this.render();
+    this.onSessionComplete?.(reward);
+  }
+
+  startLoop() {
+    if (this.intervalId) clearInterval(this.intervalId);
+    this.intervalId = setInterval(() => this.tick(), 250);
+  }
+
+  tick() {
+    const state = store.get();
+    const t = state.timer;
+    if (t.status !== 'running') return;
+
+    const now = Date.now();
+    if (t.mode === 'stopwatch') {
+      t.elapsedMs = Math.max(0, now - (t.startTime || now));
+      this.renderDigitsOnly();
+      return;
+    }
+
+    const remaining = Math.max(0, (t.endTime || now) - now);
+    t.remainingMs = remaining;
+    this.renderDigitsOnly();
+
+    if (remaining <= 0) {
+      this.handleCountdownComplete();
+    }
+  }
+
+  handleCountdownComplete() {
+    const state = store.get();
+    const t = state.timer;
+    const completedPhase = t.phase;
+    const completedMode = t.mode;
+    const completedMinutes = t.totalMs / 60000;
+    const sessionId = t.sessionId;
+    const activeTask = state.tasks.find((task) => task.id === t.activeTaskId);
+
+    let reward = null;
+    if (completedPhase === 'focus' && sessionId) {
+      reward = awardFocusSession({
+        sessionId,
+        durationMinutes: completedMinutes,
+        mode: completedMode,
+        taskId: activeTask?.id,
+        taskTitle: activeTask?.title,
+        category: activeTask?.category,
+      });
+    }
+
+    // Determine next phase
+    let nextPhase = 'focus';
+    let nextCycle = t.cycle;
+    if (completedPhase === 'focus') {
+      if (completedMode === 'pomodoro' && t.cycle >= 4) {
+        nextPhase = 'longBreak';
+      } else {
+        nextPhase = 'break';
+      }
+    } else {
+      nextPhase = 'focus';
+      nextCycle = completedPhase === 'longBreak' ? 1 : t.cycle + 1;
+    }
+
+    store.update((s) => {
+      s.timer.phase = nextPhase;
+      s.timer.cycle = nextCycle;
+      s.timer.status = 'idle';
+      s.timer.endTime = null;
+      s.timer.sessionId = null;
+      const ms = this.getDurationMs(s.timer.mode, nextPhase, s.settings);
+      s.timer.totalMs = ms;
+      s.timer.remainingMs = ms;
+    }, 'timer');
+
+    if (state.settings.notificationsEnabled) {
+      this.playChime?.();
+    }
+
+    if (completedPhase === 'focus') {
+      this.notifyCompletion('Focus session complete', reward, completedMinutes);
+      this.onSessionComplete?.(reward);
+    } else {
+      showToast('Break finished — ready when you are.');
+      this.sendBrowserNotification('Noctelle', 'Break finished. Ready to focus together?');
+      this.emitCompanionState('idle');
+    }
+
+    this.render();
+
+    if (store.get().settings.autoStartNext) {
+      window.setTimeout(() => {
+        if (store.get().timer.status === 'idle') this.start();
+      }, 1600);
+    }
+  }
+
+  notifyCompletion(title, reward, minutes) {
+    const minsLabel = Math.round(minutes * 10) / 10;
+    let msg = `${title} (${minsLabel}m)`;
+    if (reward) {
+      const totalDust = reward.stardustEarned + reward.dailyBonus;
+      if (totalDust > 0) msg += ` · +${totalDust} ✦ Stardust`;
+      msg += ` · +${reward.xpEarned} XP`;
+      if (reward.dailyBonus > 0) msg += ' (Daily Goal Bonus!)';
+      if (reward.leveledUp) msg += ` · Level Up!`;
+    }
+    showToast(msg, 'reward', 4800);
+    this.sendBrowserNotification('Noctelle', msg);
+  }
+
+  sendBrowserNotification(title, body) {
+    if (!store.get().settings.notificationsEnabled) return;
+    if ('Notification' in window && Notification.permission === 'granted') {
+      try {
+        new Notification(title, { body });
+      } catch {
+        // Ignore browser notification restrictions
+      }
+    }
+  }
+
+  emitCompanionState(override = null) {
+    const t = store.get().timer;
+    if (override) {
+      this.onPhaseChange?.(override, t);
+      return;
+    }
+    if (t.status === 'running') {
+      this.onPhaseChange?.(t.phase === 'focus' ? 'focus' : 'break', t);
+    } else if (t.status === 'paused') {
+      this.onPhaseChange?.('paused', t);
+    } else {
+      this.onPhaseChange?.(t.phase === 'focus' ? 'idle' : 'break', t);
+    }
+  }
+
+  renderDigitsOnly() {
+    const t = store.get().timer;
+    const displayStr = t.mode === 'stopwatch' ? formatTime(t.elapsedMs) : formatTime(t.remainingMs);
+    if (this.displayEl) this.displayEl.textContent = displayStr;
+
+    if (this.progressEl) {
+      let pct = 0;
+      if (t.mode === 'stopwatch') {
+        pct = Math.min(100, ((t.elapsedMs % 3600000) / 3600000) * 100);
+      } else if (t.totalMs > 0) {
+        pct = Math.min(100, Math.max(0, ((t.totalMs - t.remainingMs) / t.totalMs) * 100));
+      }
+      this.progressEl.style.width = `${pct}%`;
+    }
+
+    document.title = t.status === 'running'
+      ? `${displayStr} · Noctelle`
+      : 'Noctelle — Focus together. Rest together.';
+  }
+
+  render() {
+    const state = store.get();
+    const t = state.timer;
+
+    this.modeTabs.forEach((tab) => {
+      const active = tab.dataset.mode === t.mode;
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-selected', String(active));
+    });
+
+    if (this.customBarEl) {
+      this.customBarEl.classList.toggle('hidden', t.mode !== 'custom');
+    }
+
+    const isBreak = t.phase !== 'focus';
+    if (this.phaseBadgeEl) {
+      this.phaseBadgeEl.classList.toggle('break-phase', isBreak);
+    }
+    if (this.phaseTextEl) {
+      if (t.mode === 'stopwatch') {
+        this.phaseTextEl.textContent = 'Open Stopwatch';
+      } else if (t.phase === 'longBreak') {
+        this.phaseTextEl.textContent = 'Long Break';
+      } else if (t.phase === 'break') {
+        this.phaseTextEl.textContent = 'Rest Break';
+      } else {
+        this.phaseTextEl.textContent = 'Focus Session';
+      }
+    }
+
+    if (this.cycleTextEl) {
+      if (t.mode === 'pomodoro') {
+        this.cycleTextEl.textContent = `Cycle ${t.cycle} of 4`;
+        this.cycleTextEl.classList.remove('hidden');
+      } else {
+        this.cycleTextEl.classList.add('hidden');
+      }
+    }
+
+    if (this.primaryBtn) {
+      if (t.status === 'running') {
+        this.primaryBtn.textContent = 'Pause';
+      } else if (t.status === 'paused') {
+        this.primaryBtn.textContent = 'Resume';
+      } else {
+        this.primaryBtn.textContent = isBreak ? 'Start Break' : 'Start Focus';
+      }
+    }
+
+    if (this.skipBtn) {
+      this.skipBtn.classList.toggle('hidden', !isBreak);
+    }
+
+    if (this.stopwatchFinishBtn) {
+      this.stopwatchFinishBtn.classList.toggle('hidden', t.mode !== 'stopwatch' || t.elapsedMs < 1000);
+    }
+
+    this.renderDigitsOnly();
+  }
+}

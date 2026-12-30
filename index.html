@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-lighting="cozy" data-camera="wide" data-companion-spot="rug">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="Noctelle — Atmospheric Focus Sanctuary & Virtual Companion. Focus together. Rest together." />
+  <meta name="theme-color" content="#070A16" />
+  <title>Noctelle — Focus together. Rest together.</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./css/base.css" />
+  <link rel="stylesheet" href="./css/layout.css" />
+  <link rel="stylesheet" href="./css/components.css" />
+  <link rel="stylesheet" href="./css/companion.css" />
+</head>
+<body>
+  <a class="skip-link" href="#timer-widget">Skip to focus timer</a>
+
+  <!-- LAYER 0: Live Animated Sky (Visible through the Sanctuary Panoramic Window!) -->
+  <canvas id="atmosphere-canvas" aria-hidden="true"></canvas>
+
+  <!-- LAYER 1: 2.5D Cozy Celestial Sanctuary Room -->
+  <div class="sanctuary-stage" aria-hidden="true">
+    <div id="sanctuary-room-layer" class="sanctuary-room-layer"></div>
+  </div>
+
+  <!-- LAYER 2: Atmospheric Lighting Veil -->
+  <div class="atmosphere-veil" aria-hidden="true"></div>
+
+  <!-- LAYER 3: Companion Naturally Integrated Into the Room -->
+  <div id="focus-companion-stage" class="companion-in-room">
+    <button id="focus-companion-btn" class="companion-canvas-btn" title="Pet your companion" aria-label="Interact with your focus companion">
+      <canvas id="focus-companion-canvas" width="560" height="420"></canvas>
+    </button>
+    <div class="companion-status-line">
+      <span id="focus-companion-name" class="companion-name-label">Lumi</span>
+      <span aria-hidden="true">·</span>
+      <span id="focus-companion-state" class="companion-state-tag">Keeping you company</span>
+    </div>
+    <div id="focus-break-bar" class="focus-break-bar hidden">
+      <button class="btn btn-secondary btn-sm" data-companion-action="pet">Pet</button>
+      <button class="btn btn-secondary btn-sm" data-companion-action="play">Play</button>
+      <button class="btn btn-secondary btn-sm" data-companion-action="treat">Treat</button>
+      <button class="btn btn-secondary btn-sm" data-companion-action="toy">Toy</button>
+    </div>
+  </div>
+
+  <!-- Offline Status Indicator -->
+  <div id="offline-banner" class="offline-banner hidden" role="status" aria-live="polite">
+    <span>Offline mode — Sanctuary, timer, tasks, companion & built-in sounds remain available.</span>
+  </div>
+
+  <!-- Deduplicated Toast Stack -->
+  <div id="toast-stack" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- LAYER 4: Scene-First Organized HUD Shell -->
+  <div class="app-shell">
+    <!-- Top Utility Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <img src="./assets/favicon.svg" alt="" width="22" height="22" />
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">Noctelle</span>
+          <span class="brand-tagline">Focus together. Rest together.</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="stardust-pill-btn" class="stardust-pill" title="Stardust balance — open Collection" aria-label="Stardust balance">
+          <span aria-hidden="true">✦</span>
+          <span id="header-stardust" class="tabular-nums">0</span>
+        </button>
+        <button id="btn-cycle-theme" class="icon-btn" title="Switch Theme: Dark / Light / System" aria-label="Switch theme mode">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        </button>
+        <button id="btn-fullscreen-focus" class="icon-btn" title="Distraction-Free Fullscreen (F)" aria-label="Toggle Distraction-Free Fullscreen" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+        </button>
+        <button id="btn-open-settings-top" class="icon-btn" data-view="settings" title="Settings & Backup" aria-label="Open Settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.2.7.8 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Desktop Left Compact Navigation Rail (Icon + Clear Label) -->
+    <nav class="nav-rail" aria-label="Main sanctuary navigation">
+      <button class="nav-btn" data-view="focus" aria-current="page" title="Return to full Sanctuary view">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2"/><path d="M9 2h6"/></svg>
+        <span>Focus</span>
+      </button>
+      <button class="nav-btn" data-view="tasks" title="Manage Focus Tasks">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>
+        <span>Tasks</span>
+      </button>
+      <button class="nav-btn" data-view="companion" title="Companion Playground & Identity">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 20c4.5 0 8-3 8-7.5 0-2.5-1.1-4.8-2.5-6.5L19 3l-3.5 1.5C14.4 4.2 13.2 4 12 4s-2.4.2-3.5.5L5 3l1.5 3C5.1 7.7 4 10 4 12.5 4 17 7.5 20 12 20Z"/><circle cx="9.5" cy="12" r="1"/><circle cx="14.5" cy="12" r="1"/></svg>
+        <span>Companion</span>
+      </button>
+      <button class="nav-btn" data-view="collection" title="Stardust Collection Shop">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6-4.5-4.2 6.1-.7L12 2Z"/></svg>
+        <span>Collection</span>
+      </button>
+      <button class="nav-btn" data-view="statistics" title="Focus Statistics & Milestones">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 20h16M7 16v-5M12 16V7M17 16v-8"/></svg>
+        <span>Statistics</span>
+      </button>
+      <div class="rail-divider" aria-hidden="true"></div>
+      <button class="nav-btn" data-view="room" title="Customize Room, Lighting & Window Atmosphere">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9.5Z"/><path d="M9 21v-6h6v6"/></svg>
+        <span>Room</span>
+      </button>
+    </nav>
+
+    <!-- Integrated Floating Focus Timer Widget (Compact / Expanded / Draggable) -->
+    <section id="timer-widget" class="timer-widget" aria-label="Focus timer widget">
+      <div id="timer-drag-handle" class="timer-widget-header" title="Drag to reposition timer widget">
+        <div class="timer-phase-row">
+          <span id="timer-phase-badge" class="phase-badge">
+            <span class="phase-dot" aria-hidden="true"></span>
+            <span id="timer-phase-text">Focus Session</span>
+          </span>
+          <span id="timer-cycle-text" class="timer-meta-row">1/4</span>
+        </div>
+        <div class="timer-widget-tools">
+          <button id="btn-timer-expand" class="timer-widget-mini-btn" aria-expanded="false" title="Expand or compact timer modes">Modes</button>
+        </div>
+      </div>
+
+      <!-- Mode Switcher (Visible in Expanded widget mode) -->
+      <div id="timer-expanded-panel" class="hidden" style="display:flex; flex-direction:column; gap:8px;">
+        <div class="timer-mode-tabs" role="tablist" aria-label="Timer mode">
+          <button class="mode-tab active" role="tab" aria-selected="true" data-mode="pomodoro">Pomodoro</button>
+          <button class="mode-tab" role="tab" aria-selected="false" data-mode="deep">Deep</button>
+          <button class="mode-tab" role="tab" aria-selected="false" data-mode="long">Long</button>
+          <button class="mode-tab" role="tab" aria-selected="false" data-mode="custom">Custom</button>
+          <button class="mode-tab" role="tab" aria-selected="false" data-mode="stopwatch">Stopwatch</button>
+        </div>
+
+        <div id="custom-timer-bar" class="custom-timer-bar hidden">
+          <label for="custom-focus-min">Focus</label>
+          <input id="custom-focus-min" type="number" min="1" max="180" value="30" />
+          <label for="custom-break-min">Break</label>
+          <input id="custom-break-min" type="number" min="1" max="60" value="5" />
+          <button id="btn-apply-custom" class="btn btn-secondary btn-sm">Apply</button>
+        </div>
+      </div>
+
+      <!-- Monumental Readable Timer -->
+      <div class="timer-readout-wrap">
+        <h1 id="timer-display" class="timer-digits tabular-nums" aria-live="off">25:00</h1>
+        <div class="timer-progress-track" aria-hidden="true">
+          <div id="timer-progress-fill" class="timer-progress-fill"></div>
+        </div>
+      </div>
+
+      <!-- Active Task Binding -->
+      <button id="active-task-pill" class="active-task-pill" title="Click to choose active task">
+        <span class="task-dot" aria-hidden="true"></span>
+        <span id="active-task-pill-text" class="active-task-pill-text">No active task selected — click to pick</span>
+      </button>
+
+      <!-- Clear Button Hierarchy -->
+      <div class="timer-controls">
+        <button id="btn-timer-primary" class="btn btn-primary" style="flex:1;">Start Focus</button>
+        <button id="btn-timer-reset" class="btn btn-tertiary btn-sm">Reset</button>
+        <button id="btn-timer-skip" class="btn btn-secondary btn-sm hidden">Skip Break</button>
+        <button id="btn-stopwatch-finish" class="btn btn-secondary btn-sm hidden">Log</button>
+      </div>
+
+      <!-- Calm Daily Goal Progress -->
+      <div class="daily-goal-strip" title="Daily focus goal progress (no streak penalties)">
+        <span id="daily-goal-label" class="tabular-nums">Today: 0 / 60m</span>
+        <div class="daily-goal-bar" aria-hidden="true">
+          <div id="daily-goal-fill" class="daily-goal-fill"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Integrated Slide-Over Workspace Drawer (Tasks, Room, Companion, Collection, Statistics, Settings) -->
+    <aside id="workspace-drawer" class="workspace-drawer hidden" aria-label="Workspace drawer">
+      <div class="drawer-header">
+        <div>
+          <h2 id="drawer-title" class="popover-title">Tasks</h2>
+          <p id="drawer-subtitle" class="setting-desc">Focus sanctuary workspace</p>
+        </div>
+        <button id="btn-close-drawer" class="icon-btn" title="Close panel & return to Sanctuary (Esc)" aria-label="Close panel">✕</button>
+      </div>
+
+      <main id="main-content" class="drawer-body">
+        <!-- ==================== PANEL: ROOM CUSTOMIZATION & ATMOSPHERE ==================== -->
+        <section id="view-room" class="view-section" aria-label="Room and Atmosphere Customization">
+          <div class="panel-surface form-stack">
+            <h3 class="popover-title">Window Atmosphere</h3>
+            <p class="setting-desc">Changes the live sky outside the panoramic window and ambient room mood.</p>
+            <div id="scene-grid" class="scene-grid"></div>
+          </div>
+
+          <div class="panel-surface form-stack">
+            <h3 class="popover-title">Desk Lamp & Room Lighting</h3>
+            <div class="field-group">
+              <span class="field-label">Lamp Color</span>
+              <div id="room-lamp-swatches" class="swatch-row"></div>
+            </div>
+            <div class="field-group">
+              <span class="field-label">Lighting Preset</span>
+              <div id="room-lighting-swatches" class="swatch-row"></div>
+            </div>
+          </div>
+
+          <div class="panel-surface form-stack">
+            <h3 class="popover-title">Camera Framing & Companion Spot</h3>
+            <div class="field-group">
+              <span class="field-label">Camera View</span>
+              <div id="room-camera-swatches" class="swatch-row"></div>
+            </div>
+            <div class="field-group">
+              <span class="field-label">Companion Resting Spot</span>
+              <div id="room-spot-swatches" class="swatch-row"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PANEL: TASKS ==================== -->
+        <section id="view-tasks" class="view-section" aria-label="Task Manager">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span id="tasks-summary-count" class="setting-desc"></span>
+          </div>
+          <div class="tasks-layout">
+            <div class="panel-surface">
+              <h3 id="task-form-heading" class="popover-title" style="margin-bottom: 12px;">New Task</h3>
+              <form id="task-form" class="form-stack">
+                <input type="hidden" id="task-edit-id" value="" />
+                <div class="field-group">
+                  <label class="field-label" for="task-title-input">Title</label>
+                  <input id="task-title-input" class="input" type="text" placeholder="e.g., Draft chapter outline" maxlength="140" required />
+                </div>
+                <div class="field-row">
+                  <div class="field-group">
+                    <label class="field-label" for="task-category-input">Category</label>
+                    <select id="task-category-input" class="select"></select>
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label" for="task-priority-input">Priority</label>
+                    <select id="task-priority-input" class="select">
+                      <option value="none">Optional</option>
+                      <option value="low">Low</option>
+                      <option value="medium">Medium</option>
+                      <option value="high">High</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field-row">
+                  <div class="field-group">
+                    <label class="field-label" for="task-target-input">Target Sessions</label>
+                    <input id="task-target-input" class="input" type="number" min="1" max="20" value="2" />
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label" for="task-custom-cat-input">New Category</label>
+                    <input id="task-custom-cat-input" class="input" type="text" placeholder="Optional custom" maxlength="24" />
+                  </div>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="task-notes-input">Notes (optional)</label>
+                  <textarea id="task-notes-input" class="textarea" placeholder="Key links, pages, or reminders..."></textarea>
+                </div>
+                <div style="display:flex; gap:8px;">
+                  <button type="submit" id="task-submit-btn" class="btn btn-primary" style="flex:1;">Add Task</button>
+                  <button type="button" id="task-cancel-edit-btn" class="btn btn-tertiary hidden">Cancel</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="panel-surface">
+              <div class="tasks-toolbar">
+                <div id="task-filter-pills" class="filter-pills" role="group" aria-label="Filter tasks">
+                  <button class="filter-pill active" data-filter="all">All</button>
+                  <button class="filter-pill" data-filter="active">Active</button>
+                  <button class="filter-pill" data-filter="completed">Completed</button>
+                </div>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <label for="task-category-filter" class="sr-only">Filter by category</label>
+                  <select id="task-category-filter" class="select" style="width:auto; min-height:34px; font-size:12.5px;"></select>
+                  <label for="task-sort-select" class="sr-only">Sort tasks</label>
+                  <select id="task-sort-select" class="select" style="width:auto; min-height:34px; font-size:12.5px;">
+                    <option value="newest">Newest</option>
+                    <option value="priority">Priority</option>
+                    <option value="sessions">Most Focused</option>
+                    <option value="alpha">A–Z</option>
+                  </select>
+                </div>
+              </div>
+              <div id="tasks-full-list" class="tasks-full-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PANEL: COMPANION ==================== -->
+        <section id="view-companion" class="view-section" aria-label="Companion Playground and Identity">
+          <div id="room-focus-notice" class="setting-desc"></div>
+          <div class="companion-room-layout">
+            <div class="room-stage-panel">
+              <div id="room-canvas-wrap" class="room-canvas-wrap" role="button" tabindex="0" aria-label="Pet your companion">
+                <canvas id="room-companion-canvas" width="960" height="720"></canvas>
+              </div>
+              <div class="companion-xp-wrap">
+                <div class="xp-header">
+                  <span id="room-companion-title" style="font-weight:600; color:var(--text-primary);">Lumi · Lv. 1</span>
+                  <span id="room-companion-xp" class="tabular-nums">0 / 100 XP</span>
+                </div>
+                <div class="xp-bar"><div id="room-xp-fill" class="xp-fill"></div></div>
+              </div>
+              <div class="playground-actions">
+                <button class="btn btn-primary btn-sm" data-companion-action="pet">Pet</button>
+                <button class="btn btn-secondary btn-sm" data-companion-action="play">Play</button>
+                <button class="btn btn-secondary btn-sm" data-companion-action="treat">Give Treat</button>
+                <button class="btn btn-secondary btn-sm" data-companion-action="toy">Use Toy</button>
+              </div>
+              <p id="room-state-caption" class="setting-desc">Playing is always optional — your companion is happy simply resting beside you.</p>
+            </div>
+
+            <div class="panel-surface form-stack">
+              <h3 class="popover-title">Companion Identity</h3>
+              <form id="companion-rename-form" style="display:flex; gap:8px;">
+                <label for="companion-name-input" class="sr-only">Companion name</label>
+                <input id="companion-name-input" class="input" type="text" maxlength="24" placeholder="Name your companion" />
+                <button type="submit" class="btn btn-primary btn-sm">Save</button>
+              </form>
+              <div class="field-group">
+                <span class="field-label">Choose Companion</span>
+                <div id="companion-roster" class="companion-roster"></div>
+              </div>
+            </div>
+
+            <div class="panel-surface form-stack">
+              <h3 class="popover-title">Equipped Sanctuary</h3>
+              <div id="equipped-summary" class="form-stack" style="gap:6px; font-size:13px; color:var(--text-secondary);"></div>
+              <button id="btn-goto-collection" class="btn btn-secondary btn-sm">Customize in Collection</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PANEL: COLLECTION ==================== -->
+        <section id="view-collection" class="view-section" aria-label="Stardust Collection">
+          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+            <div id="collection-tabs" class="collection-tabs" style="margin-bottom:0;" role="tablist" aria-label="Collection categories">
+              <button class="filter-pill active" role="tab" aria-selected="true" data-cat="all">All</button>
+              <button class="filter-pill" role="tab" aria-selected="false" data-cat="companion">Companions</button>
+              <button class="filter-pill" role="tab" aria-selected="false" data-cat="toy">Toys</button>
+              <button class="filter-pill" role="tab" aria-selected="false" data-cat="bed">Beds</button>
+              <button class="filter-pill" role="tab" aria-selected="false" data-cat="accessory">Accessories</button>
+              <button class="filter-pill" role="tab" aria-selected="false" data-cat="decor">Decor</button>
+            </div>
+            <div class="stardust-pill" style="cursor:default;">
+              <span aria-hidden="true">✦</span>
+              <span id="collection-stardust" class="tabular-nums">0</span>
+            </div>
+          </div>
+          <div id="collection-grid" class="collection-grid"></div>
+        </section>
+
+        <!-- ==================== PANEL: STATISTICS ==================== -->
+        <section id="view-statistics" class="view-section" aria-label="Focus Statistics">
+          <div id="stats-summary-strip" class="stats-summary-strip"></div>
+          <div class="stats-charts-grid">
+            <div class="panel-surface">
+              <h3 class="popover-title">Last 7 Days Focus (Minutes)</h3>
+              <div class="chart-canvas-wrap"><canvas id="chart-weekly" width="520" height="195"></canvas></div>
+            </div>
+            <div class="panel-surface">
+              <h3 class="popover-title">Focus by Category</h3>
+              <div class="chart-canvas-wrap"><canvas id="chart-categories" width="420" height="195"></canvas></div>
+            </div>
+          </div>
+          <div class="panel-surface">
+            <h3 class="popover-title">Focus Milestones</h3>
+            <p class="setting-desc">Gentle achievements unlocked naturally at your own pace.</p>
+            <div id="stats-milestones-grid" class="milestones-grid"></div>
+          </div>
+          <div class="panel-surface">
+            <h3 class="popover-title" style="margin-bottom:10px;">Recent Session History</h3>
+            <div id="stats-history-list" class="history-list"></div>
+          </div>
+        </section>
+
+        <!-- ==================== PANEL: SETTINGS ==================== -->
+        <section id="view-settings" class="view-section" aria-label="Settings">
+          <div class="settings-grid">
+            <div class="panel-surface">
+              <h3 class="popover-title" style="margin-bottom:8px;">Timer Preferences</h3>
+              <div class="setting-row">
+                <div><div class="setting-title">Pomodoro Focus (min)</div><div class="setting-desc">Default 25 minutes</div></div>
+                <input id="set-pomo-focus" class="input" type="number" min="1" max="120" style="width:76px; text-align:center;" aria-label="Pomodoro focus minutes" />
+              </div>
+              <div class="setting-row">
+                <div><div class="setting-title">Pomodoro Short Break (min)</div><div class="setting-desc">Default 5 minutes</div></div>
+                <input id="set-pomo-break" class="input" type="number" min="1" max="45" style="width:76px; text-align:center;" aria-label="Pomodoro short break minutes" />
+              </div>
+              <div class="setting-row">
+                <div><div class="setting-title">Long Break (min)</div><div class="setting-desc">After 4 Pomodoro cycles</div></div>
+                <input id="set-long-break" class="input" type="number" min="5" max="60" style="width:76px; text-align:center;" aria-label="Long break minutes" />
+              </div>
+              <div class="setting-row">
+                <div><div class="setting-title">Deep Focus / Break (min)</div><div class="setting-desc">Default 50 / 10 minutes</div></div>
+                <div style="display:flex; gap:6px;">
+                  <input id="set-deep-focus" class="input" type="number" min="10" max="180" style="width:62px; text-align:center;" aria-label="Deep focus minutes" />
+                  <input id="set-deep-break" class="input" type="number" min="1" max="45" style="width:58px; text-align:center;" aria-label="Deep focus break minutes" />
+                </div>
+              </div>
+              <div class="setting-row">
+                <div><div class="setting-title">Daily Focus Goal (min)</div><div class="setting-desc">One-time +5 Stardust bonus daily</div></div>
+                <input id="set-daily-goal" class="input" type="number" min="15" max="480" style="width:76px; text-align:center;" aria-label="Daily focus goal minutes" />
+              </div>
+              <div class="setting-row">
+                <div><div class="setting-title">Auto-start Next Session</div><div class="setting-desc">Start break or next focus automatically</div></div>
+                <button id="toggle-autostart" class="toggle" role="switch" aria-checked="false" aria-label="Auto-start next session"></button>
+              </div>
+              <div class="setting-row">
+                <div><div class="setting-title">Completion Chime & Notification</div><div class="setting-desc">Harmonic bell + browser notification</div></div>
+                <button id="toggle-notifications" class="toggle" role="switch" aria-checked="true" aria-label="Completion sound and notification"></button>
+              </div>
+            </div>
+
+            <div class="panel-surface">
+              <h3 class="popover-title" style="margin-bottom:8px;">Appearance & Performance</h3>
+              <div class="setting-row">
+                <div><div class="setting-title">Theme Mode</div><div class="setting-desc">Dark Midnight, Lavender Dawn, or System</div></div>
+                <select id="set-theme-mode" class="select" style="width:138px;" aria-label="Theme mode">
+                  <option value="dark">Dark (Midnight)</option>
+                  <option value="light">Light (Dawn)</option>
+                  <option value="system">System</option>
+                </select>
+              </div>
+              <div class="setting-row">
+                <div><div class="setting-title">Reduced Motion</div><div class="setting-desc">Minimizes atmospheric and UI motion</div></div>
+                <button id="toggle-reduced-motion" class="toggle" role="switch" aria-checked="false" aria-label="Reduced motion"></button>
+              </div>
+              <div class="setting-row">
+                <div><div class="setting-title">Performance Mode</div><div class="setting-desc">Disables blur and heavy canvas particles</div></div>
+                <button id="toggle-performance" class="toggle" role="switch" aria-checked="false" aria-label="Performance mode"></button>
+              </div>
+            </div>
+
+            <div class="panel-surface">
+              <h3 class="popover-title" style="margin-bottom:8px;">Local Backup & Data</h3>
+              <p class="setting-desc" style="margin-bottom:12px;">All progress stays privately in your browser. Export or restore a JSON snapshot anytime.</p>
+              <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                <button id="btn-export-json" class="btn btn-primary btn-sm">Export Backup (.json)</button>
+                <button id="btn-import-json" class="btn btn-secondary btn-sm">Import Backup</button>
+                <input id="import-file-input" type="file" accept="application/json,.json" class="hidden" />
+                <button id="btn-reset-data" class="btn btn-danger btn-sm">Reset All Data</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </aside>
+
+    <!-- Bottom Centered Media Dock -->
+    <footer class="audio-dock" aria-label="Music and ambient sound controls">
+      <div class="dock-left">
+        <button id="dock-music-toggle" class="icon-btn" title="Play or pause music" aria-label="Play or pause music">
+          <svg id="dock-play-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7Z"/></svg>
+        </button>
+        <div class="dock-transport-sub">
+          <button id="dock-prev" class="icon-btn" title="Previous track" aria-label="Previous track" style="width:32px; height:32px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 20L9 12l10-8v16zM5 19V5"/></svg>
+          </button>
+          <button id="dock-next" class="icon-btn" title="Next track" aria-label="Next track" style="width:32px; height:32px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4l10 8-10 8V4zM19 5v14"/></svg>
+          </button>
+        </div>
+        <div class="dock-track-meta">
+          <span id="dock-track-title" class="dock-track-title">Midnight Rhodes</span>
+          <span id="dock-track-sub" class="dock-track-sub">Lo-fi · Built-in Synth</span>
+        </div>
+      </div>
+
+      <div class="dock-center">
+        <button id="btn-open-music" class="btn btn-secondary btn-sm" title="Open Music & YouTube">
+          <span>Music</span><span class="dock-label-long">&nbsp;&amp; YouTube</span>
+        </button>
+        <button id="btn-open-mixer" class="btn btn-secondary btn-sm" title="Open Ambient Sound Mixer">
+          <span>Ambience</span>
+          <span id="mixer-active-count" class="tabular-nums" style="color:var(--accent-moonlight);"></span>
+        </button>
+      </div>
+
+      <div class="dock-right">
+        <div class="dock-volume-wrap">
+          <label for="master-volume-slider" class="sr-only">Master volume</label>
+          <input id="master-volume-slider" class="slider" type="range" min="0" max="100" value="75" />
+        </div>
+        <button id="btn-master-mute" class="icon-btn" title="Mute all audio" aria-label="Mute all audio" aria-pressed="false" style="width:34px; height:34px;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        </button>
+      </div>
+    </footer>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="mobile-nav" aria-label="Mobile navigation">
+      <button class="nav-btn" data-view="focus" aria-current="page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2"/></svg>
+        <span>Focus</span>
+      </button>
+      <button class="nav-btn" data-view="tasks">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>
+        <span>Tasks</span>
+      </button>
+      <button class="nav-btn" data-view="room">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9.5Z"/></svg>
+        <span>Room</span>
+      </button>
+      <button class="nav-btn" data-view="companion">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 20c4.5 0 8-3 8-7.5 0-2.5-1.1-4.8-2.5-6.5L19 3l-3.5 1.5C14.4 4.2 13.2 4 12 4s-2.4.2-3.5.5L5 3l1.5 3C5.1 7.7 4 10 4 12.5 4 17 7.5 20 12 20Z"/></svg>
+        <span>Pet</span>
+      </button>
+      <button class="nav-btn" data-view="collection">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6-4.5-4.2 6.1-.7L12 2Z"/></svg>
+        <span>Shop</span>
+      </button>
+      <button class="nav-btn" data-view="statistics">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 20h16M7 16v-5M12 16V7M17 16v-8"/></svg>
+        <span>Stats</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ==================== SESSION COMPLETION CELEBRATION OVERLAY ==================== -->
+  <div id="session-complete-overlay" class="celebration-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="celebration-title">
+    <div class="celebration-card">
+      <div class="celebration-glow" aria-hidden="true"></div>
+      <div id="celebration-art" class="celebration-art"></div>
+      <h2 id="celebration-title" class="celebration-title">Session Complete</h2>
+      <p id="celebration-sub" class="celebration-sub">Well done — take a peaceful breather together.</p>
+      <div class="celebration-rewards">
+        <div class="reward-chip">
+          <div id="celebration-stardust" class="reward-chip-val tabular-nums">+0 ✦</div>
+          <div class="reward-chip-label">Stardust Earned</div>
+        </div>
+        <div class="reward-chip">
+          <div id="celebration-xp" class="reward-chip-val tabular-nums" style="color:var(--accent-moonlight);">+0 XP</div>
+          <div class="reward-chip-label">Companion XP</div>
+        </div>
+      </div>
+      <div id="celebration-milestone" class="celebration-milestone hidden"></div>
+      <div class="celebration-actions">
+        <button id="btn-celebration-break" class="btn btn-primary">Start Break</button>
+        <button id="btn-celebration-dismiss" class="btn btn-tertiary">Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== POPOVER: AMBIENT SOUND MIXER ==================== -->
+  <div id="popover-mixer" class="popover-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="mixer-modal-title">
+    <div class="popover-panel">
+      <div class="popover-header">
+        <div>
+          <h2 id="mixer-modal-title" class="popover-title">Ambient Sound Mixer</h2>
+          <p class="setting-desc">Layer procedural ambient soundscapes independently alongside your music.</p>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button id="btn-mixer-clear" class="btn btn-tertiary btn-sm">Clear All</button>
+          <button class="icon-btn" data-close-popover aria-label="Close ambient mixer">✕</button>
+        </div>
+      </div>
+      <div id="mixer-grid" class="mixer-grid"></div>
+    </div>
+  </div>
+
+  <!-- ==================== POPOVER: MUSIC & YOUTUBE ==================== -->
+  <div id="popover-music" class="popover-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="music-modal-title">
+    <div class="popover-panel">
+      <div class="popover-header">
+        <div>
+          <h2 id="music-modal-title" class="popover-title">Music & YouTube</h2>
+          <p class="setting-desc">Original built-in lo-fi/ambient synth, local audio files, or YouTube playlists.</p>
+        </div>
+        <button class="icon-btn" data-close-popover aria-label="Close music player">✕</button>
+      </div>
+
+      <div class="music-source-tabs" role="tablist">
+        <button class="filter-pill active" role="tab" aria-selected="true" data-music-tab="builtin">Built-in Synth</button>
+        <button class="filter-pill" role="tab" aria-selected="false" data-music-tab="local">Local Audio</button>
+        <button class="filter-pill" role="tab" aria-selected="false" data-music-tab="youtube">YouTube</button>
+      </div>
+
+      <div id="music-tab-builtin">
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <div id="music-category-pills" class="filter-pills"></div>
+          <div style="display:flex; gap:6px;">
+            <button id="btn-music-shuffle" class="btn btn-secondary btn-sm" aria-pressed="false">Shuffle</button>
+            <button id="btn-music-repeat" class="btn btn-secondary btn-sm" aria-pressed="false">Repeat</button>
+          </div>
+        </div>
+        <div class="field-row" style="margin-bottom:10px; align-items:center;">
+          <label class="field-label" for="music-volume-slider">Music Volume</label>
+          <input id="music-volume-slider" class="slider" type="range" min="0" max="100" value="65" />
+        </div>
+        <div id="builtin-track-list" class="track-list"></div>
+      </div>
+
+      <div id="music-tab-local" class="hidden">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;">
+          <p class="setting-desc">Import your own MP3, WAV, OGG, or M4A tracks. Files stay locally in your browser.</p>
+          <button id="btn-import-audio" class="btn btn-primary btn-sm">Import Audio</button>
+          <input id="local-audio-input" type="file" accept="audio/*" multiple class="hidden" />
+        </div>
+        <div id="local-track-list" class="track-list"></div>
+      </div>
+
+      <div id="music-tab-youtube" class="hidden">
+        <form id="youtube-form" style="display:flex; gap:8px;">
+          <label for="youtube-url-input" class="sr-only">YouTube video or playlist URL</label>
+          <input id="youtube-url-input" class="input" type="url" placeholder="Paste YouTube video or playlist URL..." required />
+          <button type="submit" class="btn btn-primary btn-sm">Load</button>
+        </form>
+        <p id="youtube-status-msg" class="setting-desc" style="margin-top:8px;">
+          Uses the official YouTube IFrame Player API. Player remains visible per YouTube Terms of Service.
+        </p>
+        <div id="youtube-embed-slot" class="yt-player-frame">
+          <span class="setting-desc">Enter a YouTube link above to display the player here.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Persistent Visible YouTube Mini-Dock -->
+  <div id="yt-mini-dock" class="yt-mini-dock hidden" aria-label="YouTube mini player">
+    <div class="yt-mini-head">
+      <span>YouTube Player</span>
+      <button id="btn-yt-close" class="task-action-btn" title="Close YouTube player" aria-label="Close YouTube player">✕</button>
+    </div>
+    <div id="yt-player-host" style="width:100%; aspect-ratio:16/9;"></div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

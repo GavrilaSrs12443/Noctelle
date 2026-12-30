@@ -1,0 +1,165 @@
+/* ==========================================================================
+   Noctelle V3 — Design System & Sanctuary Room Palette Tokens
+   Atmospheric Midnight Dark (Default) & Warm Lavender Dawn Light Theme
+   ========================================================================== */
+
+:root {
+  /* Core UI Palette — Atmospheric Midnight Dark */
+  --bg-midnight: #070A16;
+  --bg-navy: #121A32;
+  --bg-violet: #242144;
+  --accent-lavender: #8C7AD4;
+  --accent-lavender-bright: #A595E8;
+  --accent-moonlight: #82BFE8;
+  --accent-stardust: #E7CA89;
+  --accent-rose: #DF8EAA;
+  --accent-sage: #7ACBB5;
+
+  /* Room Architectural Palette — Midnight Celestial Study */
+  --room-ceiling: #121127;
+  --room-wall-top: #1B1938;
+  --room-wall-bot: #27224A;
+  --room-side-dark: #161430;
+  --room-trim: #3B3366;
+  --room-wood-hi: #4A3963;
+  --room-wood-lo: #322647;
+  --room-wood-deep: #1E1730;
+  --room-drawer: #3D2E54;
+  --room-cubby: #17122B;
+  --room-floor-far: #1B1733;
+  --room-floor-near: #100E21;
+  --room-floor-line: #312952;
+  --room-rug-top: #372F5E;
+  --room-rug-bot: #282247;
+  --room-rug-border: rgba(229, 200, 136, 0.25);
+  --room-curtain-dark: #252046;
+  --room-curtain-mid: #3A3268;
+  --room-curtain-hi: #554A8E;
+  --room-cushion: #4D4282;
+  --room-chair-hi: #493F7C;
+  --room-chair-lo: #2B244D;
+  --room-window-spill: #82BFE8;
+  --lamp-hex: #F3C97B;
+  --lamp-glow: rgba(243, 201, 123, 0.34);
+
+  /* Translucent Glass Surfaces */
+  --surface-canvas: #070A16;
+  --surface-glass: rgba(13, 18, 36, 0.68);
+  --surface-glass-strong: rgba(11, 15, 32, 0.86);
+  --surface-glass-hover: rgba(28, 32, 64, 0.78);
+  --surface-subtle: rgba(241, 239, 250, 0.065);
+  --surface-subtle-hover: rgba(241, 239, 250, 0.125);
+  --surface-elevated: rgba(16, 21, 44, 0.94);
+  --surface-input: rgba(8, 12, 26, 0.68);
+
+  /* Text */
+  --text-primary: #F4F2FC;
+  --text-secondary: #B7B9D4;
+  --text-muted: #8489A8;
+  --text-on-accent: #0A0D1C;
+
+  /* Borders & Hairlines */
+  --border-hairline: rgba(241, 239, 250, 0.1);
+  --border-subtle: rgba(241, 239, 250, 0.17);
+  --border-focus: rgba(130, 191, 232, 0.75);
+
+  /* Shadows & Restrained Glows */
+  --shadow-soft: 0 12px 34px rgba(4, 6, 16, 0.48);
+  --shadow-float: 0 22px 58px rgba(4, 6, 16, 0.64);
+  --glow-lavender: 0 8px 26px rgba(140, 122, 212, 0.32);
+  --glow-moonlight: 0 0 24px rgba(130, 191, 232, 0.24);
+  --glow-stardust: 0 0 20px rgba(231, 202, 137, 0.26);
+
+  /* Typography */
+  --font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Outfit', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Architectural Radii */
+  --radius-xs: 8px;
+  --radius-sm: 11px;
+  --radius-md: 15px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+  --dur-fast: 150ms;
+  --dur-med: 260ms;
+  --dur-slow: 520ms;
+
+  /* Layout metrics */
+  --topbar-h: 58px;
+  --rail-w: 78px;
+  --dock-h: 58px;
+  --blur-glass: blur(18px);
+
+  color-scheme: dark;
+}
+
+/* ==========================================================================
+   Light Mode — Warm Lavender Dawn Morning Study Sanctuary
+   ========================================================================== */
+[data-theme="light"] {
+  --bg-midnight: #DDD3F2;
+  --bg-navy: #CFC3EC;
+  --bg-violet: #C0B2E4;
+  --accent-lavender: #5F4AB5;
+  --accent-lavender-bright: #4C389C;
+  --accent-moonlight: #2A6EA6;
+  --accent-stardust: #9A6510;
+  --accent-rose: #B04A73;
+  --accent-sage: #247B65;
+
+  /* Room Architectural Palette — Sunlit Lavender Dawn Study */
+  --room-ceiling: #C7BBE2;
+  --room-wall-top: #DCD3F0;
+  --room-wall-bot: #EAE2F7;
+  --room-side-dark: #CEC3E8;
+  --room-trim: #B5A7D8;
+  --room-wood-hi: #C8A59A;
+  --room-wood-lo: #A4817D;
+  --room-wood-deep: #7B5D63;
+  --room-drawer: #B8948E;
+  --room-cubby: #8E707A;
+  --room-floor-far: #D2C3DC;
+  --room-floor-near: #BEAECA;
+  --room-floor-line: #A593B8;
+  --room-rug-top: #F2EBF9;
+  --room-rug-bot: #DFD5EE;
+  --room-rug-border: rgba(130, 102, 184, 0.3);
+  --room-curtain-dark: #C2B5DF;
+  --room-curtain-mid: #DED5F2;
+  --room-curtain-hi: #F6F1FC;
+  --room-cushion: #C8BCE6;
+  --room-chair-hi: #9A8CC9;
+  --room-chair-lo: #7567A8;
+  --room-window-spill: #FCE0C8;
+
+  --surface-canvas: #E8E0F6;
+  --surface-glass: rgba(255, 252, 255, 0.78);
+  --surface-glass-strong: rgba(255, 252, 255, 0.91);
+  --surface-glass-hover: rgba(255, 255, 255, 0.9);
+  --surface-subtle: rgba(36, 28, 72, 0.065);
+  --surface-subtle-hover: rgba(36, 28, 72, 0.12);
+  --surface-elevated: rgba(255, 253, 255, 0.96);
+  --surface-input: rgba(255, 255, 255, 0.86);
+
+  --text-primary: #191433;
+  --text-secondary: #433D66;
+  --text-muted: #6A648E;
+  --text-on-accent: #FFFFFF;
+
+  --border-hairline: rgba(34, 24, 76, 0.11);
+  --border-subtle: rgba(34, 24, 76, 0.18);
+  --border-focus: rgba(95, 74, 181, 0.65);
+
+  --shadow-soft: 0 10px 28px rgba(42, 28, 88, 0.12);
+  --shadow-float: 0 20px 48px rgba(42, 28, 88, 0.18);
+  --glow-lavender: 0 8px 24px rgba(95, 74, 181, 0.24);
+  --glow-moonlight: 0 0 20px rgba(42, 110, 166, 0.18);
+  --glow-stardust: 0 0 18px rgba(154, 101, 16, 0.2);
+
+  color-scheme: light;
+}

@@ -1,0 +1,259 @@
+/* ==========================================================================
+   Noctelle V3 — In-Room Natural Companion Integration & Playground
+   Companion sits naturally on the Cozy Rug, Window Seat, or Desk Nook
+   ========================================================================== */
+
+/* Live In-Room Companion Stage (Positioned naturally inside the sanctuary, below HUD drawers!) */
+.companion-in-room {
+  position: fixed;
+  z-index: 5;
+  left: 50%;
+  bottom: 112px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  transition: left 620ms var(--ease-out),
+              bottom 620ms var(--ease-out),
+              transform 620ms var(--ease-out);
+}
+
+/* Selectable Resting Spots inside the Room */
+[data-companion-spot="window"] .companion-in-room {
+  left: 50%;
+  bottom: 39%;
+  transform: translateX(-50%) scale(0.8);
+}
+
+[data-companion-spot="desk"] .companion-in-room {
+  left: 26%;
+  bottom: 34%;
+  transform: translateX(-50%) scale(0.76);
+}
+
+.companion-canvas-btn {
+  position: relative;
+  width: 280px;
+  height: 210px;
+  border-radius: var(--radius-lg);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.companion-canvas-btn:hover {
+  transform: translateY(-3px);
+}
+
+.companion-canvas-btn canvas {
+  width: 280px;
+  height: 210px;
+  display: block;
+}
+
+.companion-status-line {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: -12px;
+  padding: 4px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-glass-strong);
+  border: 1px solid var(--border-hairline);
+  backdrop-filter: var(--blur-glass);
+  font-size: 12px;
+  color: var(--text-secondary);
+  box-shadow: var(--shadow-soft);
+}
+
+.companion-name-label {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.companion-state-tag {
+  color: var(--accent-moonlight);
+  font-size: 11.5px;
+}
+
+/* Break-time quick playground strip right beside companion */
+.focus-break-bar {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+/* Companion Drawer Panel Layout */
+.companion-room-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.room-stage-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-hairline);
+}
+
+.room-canvas-wrap {
+  width: 100%;
+  max-width: 380px;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-sm);
+  background: radial-gradient(
+    ellipse 75% 65% at 50% 72%,
+    rgba(140, 122, 212, 0.16),
+    rgba(8, 11, 23, 0.24) 70%,
+    transparent
+  );
+  border: 1px solid var(--border-hairline);
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.room-canvas-wrap canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.playground-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.companion-xp-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.xp-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.xp-bar {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface-subtle-hover);
+  overflow: hidden;
+}
+
+.xp-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-lavender), var(--accent-stardust));
+  transition: width var(--dur-med) var(--ease-out);
+}
+
+/* Companion Roster Grid (Custom SVG Avatars — Zero Emojis) */
+.companion-roster {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.roster-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-hairline);
+  text-align: left;
+  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+
+.roster-card:hover { background: var(--surface-subtle-hover); }
+.roster-card.active { border-color: var(--accent-moonlight); background: rgba(130, 191, 232, 0.14); }
+.roster-card.locked { opacity: 0.72; }
+
+.roster-badge {
+  width: 40px;
+  height: 40px;
+  padding: 2px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: var(--surface-glass);
+  flex-shrink: 0;
+}
+.roster-badge svg { width: 100%; height: 100%; display: block; }
+.roster-info { min-width: 0; flex: 1; }
+.roster-name { font-size: 13px; font-weight: 600; }
+.roster-sub { font-size: 11px; color: var(--text-muted); }
+
+/* Room Customization Swatches */
+.swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.swatch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 11px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-hairline);
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+
+.swatch-btn:hover { background: var(--surface-subtle-hover); color: var(--text-primary); }
+.swatch-btn.active { border-color: var(--accent-moonlight); color: var(--text-primary); background: rgba(130, 191, 232, 0.14); }
+
+.swatch-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 8px currentColor;
+}
+
+@media (max-width: 860px) {
+  .companion-in-room,
+  [data-companion-spot="window"] .companion-in-room,
+  [data-companion-spot="desk"] .companion-in-room {
+    left: 50%;
+    bottom: 132px;
+    transform: translateX(-50%) scale(0.92);
+  }
+  .companion-canvas-btn,
+  .companion-canvas-btn canvas {
+    width: 240px;
+    height: 180px;
+  }
+}
+
+@media (max-width: 480px) {
+  .companion-roster { grid-template-columns: 1fr; }
+}
