@@ -8,7 +8,7 @@
   ![Version](https://img.shields.io/badge/Version-v0.9.1-C8C0FF?style=flat-square&labelColor=151528)
   ![Status](https://img.shields.io/badge/Status-In%20Development-F4D99A?style=flat-square&labelColor=151528)
 
-  <br />
+  <h3><a href="https://gavrilasrs12443.github.io/Noctelle/">☾ Enter Noctelle</a></h3>
 
   <img src="assets/branding/noctelle-background.webp" alt="Noctelle — Cozy Virtual Study Sanctuary" width="100%" />
 </div>
@@ -20,6 +20,15 @@
 Noctelle is a cozy productivity web application that brings together a virtual study sanctuary, flexible focus timers, task management, animated companions, and curated music & ambience into one peaceful workspace.
 
 More than a simple Pomodoro timer, Noctelle is designed as a calm daily space where you can study, work, take intentional breaks, and see your progress unfold gently alongside a companion—without streak anxiety, guilt-based mechanics, or cluttered dashboards.
+
+---
+
+## Application Preview
+
+<div align="center">
+  <img src="assets/branding/application-preview.webp" alt="Noctelle Application Preview — Emerald Citadel with Polar Bear" width="100%" />
+  <sub><em>Emerald Citadel sanctuary with Polar Bear, Pomodoro focus timer, and ambient audio dock in Dark Mode.</em></sub>
+</div>
 
 ---
 
