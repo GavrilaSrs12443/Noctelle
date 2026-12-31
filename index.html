@@ -157,44 +157,6 @@
         </div>
       </div>
 
-      <!-- Expandable Focus Method Selector Panel -->
-      <div id="timer-expanded-panel" class="method-panel" aria-hidden="true" inert>
-        <div class="method-option-list" role="radiogroup" aria-label="Focus method">
-          <button class="mode-tab method-option active" role="radio" aria-checked="true" data-mode="pomodoro">
-            <span class="method-opt-name">Pomodoro</span>
-            <span class="method-opt-dur" data-dur-mode="pomodoro">25m / 5m</span>
-          </button>
-          <button class="mode-tab method-option" role="radio" aria-checked="false" data-mode="deep">
-            <span class="method-opt-name">Deep Focus</span>
-            <span class="method-opt-dur" data-dur-mode="deep">50m / 10m</span>
-          </button>
-          <button class="mode-tab method-option" role="radio" aria-checked="false" data-mode="long">
-            <span class="method-opt-name">Long Session</span>
-            <span class="method-opt-dur" data-dur-mode="long">90m / 15m</span>
-          </button>
-          <button class="mode-tab method-option" role="radio" aria-checked="false" data-mode="custom">
-            <span class="method-opt-name">Custom Timer</span>
-            <span class="method-opt-dur" data-dur-mode="custom">30m / 5m</span>
-          </button>
-          <button class="mode-tab method-option" role="radio" aria-checked="false" data-mode="stopwatch">
-            <span class="method-opt-name">Stopwatch</span>
-            <span class="method-opt-dur">Open count-up</span>
-          </button>
-        </div>
-
-        <div id="custom-timer-bar" class="custom-timer-bar hidden">
-          <label for="custom-focus-min">Focus</label>
-          <input id="custom-focus-min" type="number" min="1" max="180" value="30" />
-          <label for="custom-break-min">Break</label>
-          <input id="custom-break-min" type="number" min="1" max="60" value="5" />
-          <select id="custom-purpose-select" class="select" style="width:auto; min-height:28px; font-size:11px; padding:2px 6px;" aria-label="Custom timer purpose">
-            <option value="focus">Focus</option>
-            <option value="break">Personal / Break</option>
-          </select>
-          <button id="btn-apply-custom" class="btn btn-secondary btn-sm">Apply</button>
-        </div>
-      </div>
-
       <!-- Timer Digits & Controls (Always cleanly stacked so digits are NEVER covered!) -->
       <div class="timer-core-row">
         <div class="timer-readout-wrap">
@@ -718,6 +680,49 @@
         <span>More</span>
       </button>
     </nav>
+  </div>
+
+  <!-- ==================== PORTAL: FOCUS METHOD SELECTOR (Floating on Desktop/Tablet, Sheet on Smartphone) ==================== -->
+  <div id="method-popover-scrim" class="method-popover-scrim hidden" aria-hidden="true"></div>
+  <div id="timer-expanded-panel" class="method-panel" role="dialog" aria-label="Select focus timer mode" aria-hidden="true" inert>
+    <div class="method-sheet-head">
+      <span class="method-sheet-title">Focus Mode</span>
+      <button id="btn-close-method-sheet" class="icon-btn" style="width:32px; height:32px;" aria-label="Close focus mode selector">✕</button>
+    </div>
+    <div class="method-option-list" role="radiogroup" aria-label="Focus method">
+      <button class="mode-tab method-option active" role="radio" aria-checked="true" data-mode="pomodoro">
+        <span class="method-opt-name">Pomodoro</span>
+        <span class="method-opt-dur" data-dur-mode="pomodoro">25m / 5m</span>
+      </button>
+      <button class="mode-tab method-option" role="radio" aria-checked="false" data-mode="deep">
+        <span class="method-opt-name">Deep Focus</span>
+        <span class="method-opt-dur" data-dur-mode="deep">50m / 10m</span>
+      </button>
+      <button class="mode-tab method-option" role="radio" aria-checked="false" data-mode="long">
+        <span class="method-opt-name">Long Session</span>
+        <span class="method-opt-dur" data-dur-mode="long">90m / 15m</span>
+      </button>
+      <button class="mode-tab method-option" role="radio" aria-checked="false" data-mode="custom">
+        <span class="method-opt-name">Custom Timer</span>
+        <span class="method-opt-dur" data-dur-mode="custom">30m / 5m</span>
+      </button>
+      <button class="mode-tab method-option" role="radio" aria-checked="false" data-mode="stopwatch">
+        <span class="method-opt-name">Stopwatch</span>
+        <span class="method-opt-dur">Open count-up</span>
+      </button>
+    </div>
+
+    <div id="custom-timer-bar" class="custom-timer-bar hidden">
+      <label for="custom-focus-min">Focus</label>
+      <input id="custom-focus-min" type="number" min="1" max="180" value="30" />
+      <label for="custom-break-min">Break</label>
+      <input id="custom-break-min" type="number" min="1" max="60" value="5" />
+      <select id="custom-purpose-select" class="select" style="width:auto; min-height:28px; font-size:11px; padding:2px 6px;" aria-label="Custom timer purpose">
+        <option value="focus">Focus</option>
+        <option value="break">Personal / Break</option>
+      </select>
+      <button id="btn-apply-custom" class="btn btn-secondary btn-sm">Apply</button>
+    </div>
   </div>
 
   <!-- ==================== MOBILE MORE MENU SHEET ==================== -->

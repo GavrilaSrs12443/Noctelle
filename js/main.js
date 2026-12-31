@@ -217,34 +217,106 @@ class NoctelleApp {
     const expandedPanel = document.getElementById('timer-expanded-panel');
     const handle = document.getElementById('timer-drag-handle');
 
+    const scrim = document.getElementById('method-popover-scrim');
+    const closeSheetBtn = document.getElementById('btn-close-method-sheet');
+
+    const isSheetViewport = () => window.innerWidth <= 639 || window.innerHeight <= 500;
+
+    const positionMethodPopover = () => {
+      if (!expandedPanel || !widget) return;
+      if (isSheetViewport()) {
+        // Smartphone portrait & short landscape use CSS bottom sheet/modal
+        expandedPanel.style.top = '';
+        expandedPanel.style.left = '';
+        expandedPanel.style.right = '';
+        expandedPanel.style.width = '';
+        expandedPanel.style.maxHeight = '';
+        return;
+      }
+      // Desktop, laptop & tablet: viewport-aware floating dropdown anchored below timer header
+      const wRect = widget.getBoundingClientRect();
+      const hRect = handle ? handle.getBoundingClientRect() : wRect;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const popWidth = Math.min(Math.max(256, Math.round(wRect.width - 20)), vw - 20);
+      const popLeft = Math.max(10, Math.min(vw - popWidth - 10, Math.round(wRect.left + 10)));
+      const popTop = Math.round(hRect.bottom + 8);
+      const availH = Math.max(160, vh - popTop - 74);
+
+      expandedPanel.style.left = `${popLeft}px`;
+      expandedPanel.style.right = 'auto';
+      expandedPanel.style.top = `${popTop}px`;
+      expandedPanel.style.width = `${popWidth}px`;
+      expandedPanel.style.maxHeight = `${Math.min(360, availH)}px`;
+    };
+
     const applyWidgetSize = () => {
       const isExpanded = store.get().timerWidget?.size === 'expanded';
       widget?.classList.toggle('expanded', isExpanded);
+      if (isExpanded) positionMethodPopover();
       if (expandedPanel) {
         expandedPanel.classList.toggle('is-open', isExpanded);
         expandedPanel.setAttribute('aria-hidden', String(!isExpanded));
         expandedPanel.inert = !isExpanded;
       }
+      if (scrim) {
+        scrim.classList.toggle('hidden', !(isExpanded && isSheetViewport()));
+      }
       methodBtn?.setAttribute('aria-expanded', String(isExpanded));
     };
 
-    applyWidgetSize();
-    methodBtn?.addEventListener('click', (e) => {
-      e.stopPropagation();
+    const setExpanded = (nextExpanded) => {
       store.update((s) => {
-        s.timerWidget.size = s.timerWidget.size === 'expanded' ? 'compact' : 'expanded';
+        s.timerWidget.size = nextExpanded ? 'expanded' : 'compact';
       }, 'timer');
       applyWidgetSize();
+    };
+
+    applyWidgetSize();
+    window.addEventListener('resize', () => {
+      if (store.get().timerWidget?.size === 'expanded') applyWidgetSize();
+    }, { passive: true });
+
+    methodBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isExpanded = store.get().timerWidget?.size === 'expanded';
+      setExpanded(!isExpanded);
     });
 
-    // Auto-collapse method picker after selecting a preset (keep open for Custom so user can edit minutes)
+    closeSheetBtn?.addEventListener('click', () => {
+      setExpanded(false);
+      methodBtn?.focus();
+    });
+
+    scrim?.addEventListener('click', () => setExpanded(false));
+
+    // Close sheet/popover after applying custom timer too
+    document.getElementById('btn-apply-custom')?.addEventListener('click', () => {
+      if (isSheetViewport()) setExpanded(false);
+    });
+
+    // Auto-collapse method popover after selecting a preset (keep open for Custom so user can edit minutes)
     expandedPanel?.addEventListener('click', (e) => {
       const opt = e.target.closest('.method-option');
       if (!opt || opt.dataset.mode === 'custom') return;
-      store.update((s) => {
-        s.timerWidget.size = 'compact';
-      }, 'timer');
-      applyWidgetSize();
+      setExpanded(false);
+    });
+
+    // Close popover on outside click/tap
+    document.addEventListener('pointerdown', (e) => {
+      if (store.get().timerWidget?.size !== 'expanded') return;
+      if (expandedPanel?.contains(e.target) || methodBtn?.contains(e.target)) return;
+      setExpanded(false);
+    });
+
+    // Close popover on Escape key and restore focus to selector button
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (store.get().timerWidget?.size === 'expanded') {
+        e.stopPropagation();
+        setExpanded(false);
+        methodBtn?.focus();
+      }
     });
 
     // Safe Desktop Dragging
