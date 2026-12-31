@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "id": "cloud-kingdom",
+  "coordinateSpace": "normalizedArtwork",
+  "artworkSize": {
+    "width": 1672,
+    "height": 941
+  },
+  "focalPoint": {
+    "x": 0.5,
+    "y": 0.54
+  },
+  "mobileFocalPoint": {
+    "x": 0.5,
+    "y": 0.66
+  },
+  "spriteHeightRatio": 0.18,
+  "restingAnchor": {
+    "x": 0.5,
+    "y": 0.85
+  },
+  "walkablePolygon": [
+    {
+      "x": 0.19,
+      "y": 0.76
+    },
+    {
+      "x": 0.83,
+      "y": 0.76
+    },
+    {
+      "x": 0.83,
+      "y": 0.93
+    },
+    {
+      "x": 0.19,
+      "y": 0.93
+    }
+  ],
+  "walkWaypoints": [
+    {
+      "x": 0.5,
+      "y": 0.85
+    },
+    {
+      "x": 0.255,
+      "y": 0.845
+    },
+    {
+      "x": 0.51,
+      "y": 0.905
+    },
+    {
+      "x": 0.765,
+      "y": 0.845
+    },
+    {
+      "x": 0.5,
+      "y": 0.85
+    }
+  ],
+  "playZone": {
+    "center": {
+      "x": 0.51,
+      "y": 0.845
+    },
+    "radiusX": 0.128,
+    "radiusY": 0.044
+  },
+  "animationHints": [
+    "driftingCloudsOptionalLayer",
+    "goldenDust",
+    "windowLight"
+  ],
+  "notes": "Initial visual anchors; final collision, crop and scale require integration QA. Sprite foot is anchored to the artwork."
+}

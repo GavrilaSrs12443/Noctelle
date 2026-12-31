@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "id": "witch-atelier",
+  "coordinateSpace": "normalizedArtwork",
+  "artworkSize": {
+    "width": 1672,
+    "height": 941
+  },
+  "focalPoint": {
+    "x": 0.5,
+    "y": 0.54
+  },
+  "mobileFocalPoint": {
+    "x": 0.5,
+    "y": 0.66
+  },
+  "spriteHeightRatio": 0.18,
+  "restingAnchor": {
+    "x": 0.5,
+    "y": 0.86
+  },
+  "walkablePolygon": [
+    {
+      "x": 0.2,
+      "y": 0.79
+    },
+    {
+      "x": 0.81,
+      "y": 0.79
+    },
+    {
+      "x": 0.81,
+      "y": 0.94
+    },
+    {
+      "x": 0.2,
+      "y": 0.94
+    }
+  ],
+  "walkWaypoints": [
+    {
+      "x": 0.5,
+      "y": 0.86
+    },
+    {
+      "x": 0.265,
+      "y": 0.865
+    },
+    {
+      "x": 0.505,
+      "y": 0.915
+    },
+    {
+      "x": 0.745,
+      "y": 0.865
+    },
+    {
+      "x": 0.5,
+      "y": 0.86
+    }
+  ],
+  "playZone": {
+    "center": {
+      "x": 0.505,
+      "y": 0.865
+    },
+    "radiusX": 0.122,
+    "radiusY": 0.039
+  },
+  "animationHints": [
+    "potionGlow",
+    "magicParticles",
+    "candleGlow"
+  ],
+  "notes": "Initial visual anchors; final collision, crop and scale require integration QA. Sprite foot is anchored to the artwork."
+}

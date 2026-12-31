@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "id": "secret-conservatory",
+  "coordinateSpace": "normalizedArtwork",
+  "artworkSize": {
+    "width": 1672,
+    "height": 941
+  },
+  "focalPoint": {
+    "x": 0.5,
+    "y": 0.54
+  },
+  "mobileFocalPoint": {
+    "x": 0.5,
+    "y": 0.66
+  },
+  "spriteHeightRatio": 0.18,
+  "restingAnchor": {
+    "x": 0.5,
+    "y": 0.85
+  },
+  "walkablePolygon": [
+    {
+      "x": 0.23,
+      "y": 0.76
+    },
+    {
+      "x": 0.8,
+      "y": 0.76
+    },
+    {
+      "x": 0.8,
+      "y": 0.94
+    },
+    {
+      "x": 0.23,
+      "y": 0.94
+    }
+  ],
+  "walkWaypoints": [
+    {
+      "x": 0.5,
+      "y": 0.85
+    },
+    {
+      "x": 0.295,
+      "y": 0.85
+    },
+    {
+      "x": 0.515,
+      "y": 0.915
+    },
+    {
+      "x": 0.735,
+      "y": 0.85
+    },
+    {
+      "x": 0.5,
+      "y": 0.85
+    }
+  ],
+  "playZone": {
+    "center": {
+      "x": 0.515,
+      "y": 0.85
+    },
+    "radiusX": 0.114,
+    "radiusY": 0.047
+  },
+  "animationHints": [
+    "sunbeams",
+    "floatingPollen",
+    "butterfliesOptionalSprites"
+  ],
+  "notes": "Initial visual anchors; final collision, crop and scale require integration QA. Sprite foot is anchored to the artwork."
+}

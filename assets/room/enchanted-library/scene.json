@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "id": "enchanted-library",
+  "coordinateSpace": "normalizedArtwork",
+  "artworkSize": {
+    "width": 1672,
+    "height": 941
+  },
+  "focalPoint": {
+    "x": 0.5,
+    "y": 0.54
+  },
+  "mobileFocalPoint": {
+    "x": 0.52,
+    "y": 0.66
+  },
+  "spriteHeightRatio": 0.18,
+  "restingAnchor": {
+    "x": 0.52,
+    "y": 0.86
+  },
+  "walkablePolygon": [
+    {
+      "x": 0.3,
+      "y": 0.79
+    },
+    {
+      "x": 0.76,
+      "y": 0.79
+    },
+    {
+      "x": 0.76,
+      "y": 0.94
+    },
+    {
+      "x": 0.3,
+      "y": 0.94
+    }
+  ],
+  "walkWaypoints": [
+    {
+      "x": 0.52,
+      "y": 0.86
+    },
+    {
+      "x": 0.365,
+      "y": 0.865
+    },
+    {
+      "x": 0.53,
+      "y": 0.915
+    },
+    {
+      "x": 0.695,
+      "y": 0.865
+    },
+    {
+      "x": 0.52,
+      "y": 0.86
+    }
+  ],
+  "playZone": {
+    "center": {
+      "x": 0.53,
+      "y": 0.865
+    },
+    "radiusX": 0.092,
+    "radiusY": 0.039
+  },
+  "animationHints": [
+    "candleGlow",
+    "magicParticles",
+    "floatingBooksOptionalLayer"
+  ],
+  "notes": "Initial visual anchors; final collision, crop and scale require integration QA. Sprite foot is anchored to the artwork."
+}

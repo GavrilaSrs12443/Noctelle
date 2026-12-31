@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "coordinateSpace": "normalizedArtwork",
+  "categories": [
+    "Cozy",
+    "Fantasy",
+    "Nature",
+    "Celestial",
+    "Adventure"
+  ],
+  "rooms": [
+    {
+      "id": "aurora-sanctuary",
+      "name": "Aurora Sanctuary",
+      "category": "Celestial",
+      "description": "Moonlit sanctuary with lavender textiles and a panoramic aurora window.",
+      "free": true,
+      "background": "assets/room/aurora-sanctuary/background.webp",
+      "thumbnail": "assets/room/aurora-sanctuary/thumbnail.webp",
+      "scene": "assets/room/aurora-sanctuary/scene.json",
+      "variants": [
+        {
+          "id": "dawn",
+          "name": "Lavender Dawn",
+          "background": "assets/room/aurora-sanctuary/background-day.webp"
+        }
+      ]
+    },
+    {
+      "id": "whispering-cottage",
+      "name": "Whispering Cottage",
+      "category": "Cozy",
+      "description": "Sunlit countryside cottage, wildflowers and open meadows.",
+      "free": true,
+      "background": "assets/room/whispering-cottage/background.webp",
+      "thumbnail": "assets/room/whispering-cottage/thumbnail.webp",
+      "scene": "assets/room/whispering-cottage/scene.json"
+    },
+    {
+      "id": "enchanted-library",
+      "name": "Enchanted Library",
+      "category": "Fantasy",
+      "description": "Moonlit enchanted library, arched windows and golden candles.",
+      "free": true,
+      "background": "assets/room/enchanted-library/background.webp",
+      "thumbnail": "assets/room/enchanted-library/thumbnail.webp",
+      "scene": "assets/room/enchanted-library/scene.json"
+    },
+    {
+      "id": "forest-hideaway",
+      "name": "Forest Hideaway",
+      "category": "Nature",
+      "description": "A woodland treehouse with lanterns and a soft woodland rug.",
+      "free": true,
+      "background": "assets/room/forest-hideaway/background.webp",
+      "thumbnail": "assets/room/forest-hideaway/thumbnail.webp",
+      "scene": "assets/room/forest-hideaway/scene.json"
+    },
+    {
+      "id": "celestial-observatory",
+      "name": "Celestial Observatory",
+      "category": "Celestial",
+      "description": "A midnight observatory beneath an immense star-filled dome.",
+      "free": true,
+      "background": "assets/room/celestial-observatory/background.webp",
+      "thumbnail": "assets/room/celestial-observatory/thumbnail.webp",
+      "scene": "assets/room/celestial-observatory/scene.json"
+    },
+    {
+      "id": "midnight-express",
+      "name": "Midnight Express",
+      "category": "Adventure",
+      "description": "A cozy night train with rainy windows and a broad carpeted aisle.",
+      "free": true,
+      "background": "assets/room/midnight-express/background.webp",
+      "thumbnail": "assets/room/midnight-express/thumbnail.webp",
+      "scene": "assets/room/midnight-express/scene.json"
+    },
+    {
+      "id": "secret-conservatory",
+      "name": "Secret Conservatory",
+      "category": "Nature",
+      "description": "Sunlit glasshouse study surrounded by blossoms and greenery.",
+      "free": true,
+      "background": "assets/room/secret-conservatory/background.webp",
+      "thumbnail": "assets/room/secret-conservatory/thumbnail.webp",
+      "scene": "assets/room/secret-conservatory/scene.json"
+    },
+    {
+      "id": "underwater-sanctuary",
+      "name": "Underwater Sanctuary",
+      "category": "Adventure",
+      "description": "Dreamy study under deep blue ocean and glowing marine life.",
+      "free": true,
+      "background": "assets/room/underwater-sanctuary/background.webp",
+      "thumbnail": "assets/room/underwater-sanctuary/thumbnail.webp",
+      "scene": "assets/room/underwater-sanctuary/scene.json"
+    },
+    {
+      "id": "cloud-kingdom",
+      "name": "Cloud Kingdom",
+      "category": "Fantasy",
+      "description": "A lavender tower above floating islands, golden clouds and a sunset.",
+      "free": true,
+      "background": "assets/room/cloud-kingdom/background.webp",
+      "thumbnail": "assets/room/cloud-kingdom/thumbnail.webp",
+      "scene": "assets/room/cloud-kingdom/scene.json"
+    },
+    {
+      "id": "witch-atelier",
+      "name": "Little Witch's Atelier",
+      "category": "Fantasy",
+      "description": "Autumn moonlight, glowing potions and a warm magical workshop.",
+      "free": true,
+      "background": "assets/room/witch-atelier/background.webp",
+      "thumbnail": "assets/room/witch-atelier/thumbnail.webp",
+      "scene": "assets/room/witch-atelier/scene.json"
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "id": "midnight-express",
+  "coordinateSpace": "normalizedArtwork",
+  "artworkSize": {
+    "width": 1672,
+    "height": 941
+  },
+  "focalPoint": {
+    "x": 0.5,
+    "y": 0.54
+  },
+  "mobileFocalPoint": {
+    "x": 0.5,
+    "y": 0.66
+  },
+  "spriteHeightRatio": 0.18,
+  "restingAnchor": {
+    "x": 0.5,
+    "y": 0.86
+  },
+  "walkablePolygon": [
+    {
+      "x": 0.22,
+      "y": 0.79
+    },
+    {
+      "x": 0.78,
+      "y": 0.79
+    },
+    {
+      "x": 0.78,
+      "y": 0.94
+    },
+    {
+      "x": 0.22,
+      "y": 0.94
+    }
+  ],
+  "walkWaypoints": [
+    {
+      "x": 0.5,
+      "y": 0.86
+    },
+    {
+      "x": 0.285,
+      "y": 0.865
+    },
+    {
+      "x": 0.5,
+      "y": 0.915
+    },
+    {
+      "x": 0.715,
+      "y": 0.865
+    },
+    {
+      "x": 0.5,
+      "y": 0.86
+    }
+  ],
+  "playZone": {
+    "center": {
+      "x": 0.5,
+      "y": 0.865
+    },
+    "radiusX": 0.112,
+    "radiusY": 0.039
+  },
+  "animationHints": [
+    "windowRain",
+    "passingLights",
+    "sceneryMotionOptionalLayer"
+  ],
+  "notes": "Initial visual anchors; final collision, crop and scale require integration QA. Sprite foot is anchored to the artwork."
+}
