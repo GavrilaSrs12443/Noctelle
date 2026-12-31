@@ -515,13 +515,18 @@ class NoctelleApp {
   }
 
   /* ==================== Theme & Appearance (Dark / Light Only, Independent of Room) ==================== */
+  setTheme(nextTheme) {
+    const resolved = resolveTheme(nextTheme);
+    store.update((s) => {
+      s.theme = resolved;
+    }, 'appearance');
+    showToast(`UI Theme: ${resolved === 'light' ? 'Light' : 'Dark'}`, 'info', 2600, { key: 'theme' });
+  }
+
   bindThemeToggle() {
     document.getElementById('btn-cycle-theme')?.addEventListener('click', () => {
       const next = store.get().theme === 'light' ? 'dark' : 'light';
-      store.update((s) => {
-        s.theme = next;
-      }, 'appearance');
-      showToast(`UI Theme: ${next === 'light' ? 'Light' : 'Dark'}`);
+      this.setTheme(next);
     });
   }
 
@@ -531,6 +536,11 @@ class NoctelleApp {
     document.documentElement.setAttribute('data-theme', resolved);
     document.body.classList.toggle('reduced-motion', Boolean(s.reducedMotion));
     document.body.classList.toggle('performance-mode', Boolean(s.performanceMode));
+
+    const themeSelect = document.getElementById('set-theme-mode');
+    if (themeSelect && themeSelect.value !== resolved) {
+      themeSelect.value = resolved;
+    }
 
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) metaTheme.setAttribute('content', resolved === 'light' ? '#E8E0F6' : '#070A16');
@@ -701,9 +711,7 @@ class NoctelleApp {
 
     const themeSelect = document.getElementById('set-theme-mode');
     themeSelect?.addEventListener('change', () => {
-      store.update((s) => {
-        s.theme = themeSelect.value;
-      }, 'appearance');
+      this.setTheme(themeSelect.value);
     });
 
     const exportBackupFile = () => {
@@ -788,7 +796,7 @@ class NoctelleApp {
       const el = document.getElementById(id);
       if (el) el.textContent = text;
     };
-    set('about-app-name', APP_META.name);
+    set('about-app-name', APP_META.fullName);
     set('about-app-version', APP_META.version);
     set('about-app-tagline', APP_META.tagline);
     set('about-app-desc', APP_META.description);

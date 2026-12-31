@@ -4,7 +4,9 @@
 
 export const APP_META = {
   name: 'Noctelle',
+  fullName: 'Noctelle: Cozy Study Sanctuary',
   tagline: 'Focus together. Rest together.',
+  category: 'Productivity & Lifestyle',
   version: 'v0.9.1',
   updateName: 'The Stability Update',
   status: 'In Development',

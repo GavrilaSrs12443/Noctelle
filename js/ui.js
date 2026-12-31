@@ -2,56 +2,91 @@
    Noctelle V2 — UI Helpers with Deduplicated Toasts & Accessible Popovers
    ========================================================================== */
 
-const activeToasts = new Map(); // message -> { el, timerId }
+const activeToasts = new Map(); // toastKey -> { el, dismissTimerId, removeTimerId }
 const recentMessages = new Map(); // message -> timestamp
 
-export function showToast(message, type = 'info', duration = 3000) {
+function cancelToastTimers(entry) {
+  if (!entry) return;
+  if (entry.dismissTimerId) {
+    clearTimeout(entry.dismissTimerId);
+    entry.dismissTimerId = null;
+  }
+  if (entry.removeTimerId) {
+    clearTimeout(entry.removeTimerId);
+    entry.removeTimerId = null;
+  }
+}
+
+export function showToast(message, type = 'info', duration = 3000, options = {}) {
   const stack = document.getElementById('toast-stack');
   if (!stack || !message) return;
 
-  const now = Date.now();
-  // Deduplicate identical active or very recent toasts
-  if (activeToasts.has(message)) {
-    const existing = activeToasts.get(message);
-    clearTimeout(existing.timerId);
-    existing.timerId = scheduleToastDismiss(message, existing.el, duration);
+  const replaceKey = options?.key ? `key:${options.key}` : null;
+  const toastKey = replaceKey || message;
+  const typeClass = type === 'reward' ? 'toast-reward' : type === 'error' ? 'toast-error' : '';
+
+  // Single-slot replaceable notification (e.g., theme updates) — always reflect latest state immediately
+  if (activeToasts.has(toastKey)) {
+    const existing = activeToasts.get(toastKey);
+    cancelToastTimers(existing);
+    existing.el.className = `toast ${typeClass}`.trim();
+    existing.el.style.opacity = '';
+    existing.el.style.transform = '';
+    existing.el.style.transition = '';
+    existing.el.dataset.toastKey = toastKey;
+    existing.el.dataset.toastMsg = message;
+    existing.el.textContent = message;
+    if (!existing.el.isConnected) {
+      stack.appendChild(existing.el);
+    }
+    scheduleToastDismiss(toastKey, existing, duration);
     return;
   }
-  const lastSeen = recentMessages.get(message) || 0;
-  if (now - lastSeen < 2200) return;
-  recentMessages.set(message, now);
+
+  // Deduplicate identical recent non-keyed toasts
+  if (!replaceKey) {
+    const now = Date.now();
+    const lastSeen = recentMessages.get(message) || 0;
+    if (now - lastSeen < 2200) return;
+    recentMessages.set(message, now);
+  }
 
   // Cap max simultaneous toasts to 2 so they never clutter the sanctuary
   while (stack.children.length >= 2) {
     const oldest = stack.firstElementChild;
-    if (oldest) {
-      const oldMsg = oldest.dataset.toastMsg;
-      if (oldMsg && activeToasts.has(oldMsg)) {
-        clearTimeout(activeToasts.get(oldMsg).timerId);
-        activeToasts.delete(oldMsg);
-      }
-      oldest.remove();
+    if (!oldest) break;
+    const oldKey = oldest.dataset.toastKey || oldest.dataset.toastMsg;
+    if (oldKey && activeToasts.has(oldKey)) {
+      cancelToastTimers(activeToasts.get(oldKey));
+      activeToasts.delete(oldKey);
     }
+    oldest.remove();
   }
 
   const el = document.createElement('div');
-  el.className = `toast ${type === 'reward' ? 'toast-reward' : type === 'error' ? 'toast-error' : ''}`;
+  el.className = `toast ${typeClass}`.trim();
+  el.dataset.toastKey = toastKey;
   el.dataset.toastMsg = message;
   el.textContent = message;
   stack.appendChild(el);
 
-  const timerId = scheduleToastDismiss(message, el, duration);
-  activeToasts.set(message, { el, timerId });
+  const entry = { el, dismissTimerId: null, removeTimerId: null };
+  activeToasts.set(toastKey, entry);
+  scheduleToastDismiss(toastKey, entry, duration);
 }
 
-function scheduleToastDismiss(message, el, duration) {
-  return window.setTimeout(() => {
-    el.style.opacity = '0';
-    el.style.transform = 'translateY(-6px)';
-    el.style.transition = 'opacity 200ms ease, transform 200ms ease';
-    window.setTimeout(() => {
-      el.remove();
-      activeToasts.delete(message);
+function scheduleToastDismiss(toastKey, entry, duration) {
+  entry.dismissTimerId = window.setTimeout(() => {
+    entry.dismissTimerId = null;
+    entry.el.style.opacity = '0';
+    entry.el.style.transform = 'translateY(-6px)';
+    entry.el.style.transition = 'opacity 200ms ease, transform 200ms ease';
+    entry.removeTimerId = window.setTimeout(() => {
+      entry.removeTimerId = null;
+      entry.el.remove();
+      if (activeToasts.get(toastKey) === entry) {
+        activeToasts.delete(toastKey);
+      }
     }, 220);
   }, duration);
 }

@@ -1,9 +1,11 @@
 <div align="center">
   <img src="assets/branding/noctelle-logo.png" alt="Noctelle Logo" width="96" />
 
-  # Noctelle — Focus Together. Rest Together.
+  # Noctelle — Cozy Study Sanctuary
 
-  *A cozy virtual study sanctuary with animated companions, focus timers, ambient rooms, and mindful audio.*
+  *Focus together. Rest together.*
+
+  A cozy virtual study sanctuary with animated companions, focus timers, ambient rooms, and mindful audio.
 
   ![Version](https://img.shields.io/badge/Version-v0.9.1-C8C0FF?style=flat-square&labelColor=151528)
   ![Status](https://img.shields.io/badge/Status-In%20Development-F4D99A?style=flat-square&labelColor=151528)

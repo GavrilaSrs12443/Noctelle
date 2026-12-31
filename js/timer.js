@@ -545,7 +545,7 @@ export class TimerController {
 
     document.title = t.status === 'running'
       ? `${displayStr} · Noctelle`
-      : 'Noctelle — Focus together. Rest together.';
+      : 'Noctelle — Cozy Study Sanctuary';
   }
 
   render() {
