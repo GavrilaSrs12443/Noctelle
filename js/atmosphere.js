@@ -153,6 +153,9 @@ export class AtmosphereEngine {
       case 'witch-atelier':
         this.drawWitchAtelier(ctx, w, h, dt);
         break;
+      case 'emerald-citadel':
+        // Static experimental room (animationHints: []) — keep overlay clean
+        break;
       default:
         this.drawAuroraSanctuary(ctx, w, h);
         break;

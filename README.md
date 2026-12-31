@@ -27,7 +27,7 @@ More than a simple Pomodoro timer, Noctelle is designed as a calm daily space wh
 
 - **Focused, structured sessions** — Choose between Pomodoro, Deep Focus, Long Sessions, Custom Timers, or an open Stopwatch tailored to your rhythm.
 - **Clear task & mission flow** — Pin active tasks or set a multi-session Focus Mission so every minute has a clear direction.
-- **A warm, atmospheric study space** — Replace sterile productivity screens with 10 cozy illustrated rooms and gentle ambient effects.
+- **A warm, atmospheric study space** — Replace sterile productivity screens with 11 cozy illustrated rooms and gentle ambient effects.
 - **Companionship without pressure** — Your chosen companion rests beside you while you focus, wakes up when your session finishes, and roams playfully during breaks.
 - **Mindful breaks & entertainment** — Use Custom Personal/Break timers with optional automatic media pause to enjoy a podcast or video break and return smoothly to study.
 - **Gentle progress tracking** — Watch your focus time, bond levels, and milestones grow naturally through **My Journey** and **Statistics**.
@@ -39,7 +39,7 @@ More than a simple Pomodoro timer, Noctelle is designed as a calm daily space wh
 - **Focus Timer & Custom Sessions** — Timestamp-accurate timer supporting Pomodoro, Deep Focus, Long Session, Custom Timer (with **Focus** or **Personal / Break** purpose), and Stopwatch. Survives tab backgrounding and page reloads.
 - **Focus Mission** — Set a mission name, target total focus duration, timer method, and lock one companion to stay with you until the mission is complete.
 - **Task Management** — Create, edit, filter, sort, prioritize, and pin tasks directly to your timer, automatically recording actual focus minutes and completed sessions.
-- **Room Library** — 10 free high-resolution sanctuary rooms across 5 categories (`Cozy`, `Fantasy`, `Nature`, `Celestial`, `Adventure`) with live preview, Apply, subtle atmospheric animations, and room lighting presets.
+- **Room Library** — 11 free high-resolution sanctuary rooms across 5 categories (`Cozy`, `Fantasy`, `Nature`, `Celestial`, `Adventure`) with live preview, Apply, subtle atmospheric animations, and room lighting presets.
 - **Companion Sanctuary** — Choose from 8 animated companions, rename them, interact (`Pet`, `Play Together`, `Call`, `Rest Together`, `Greet`, `Use Toy`, `Give Treat`), and manage your **Owned Gear**.
 - **My Journey** — Personal companion bond & memory log tracking individual **Bond Levels** (Lv. 1 *New Friend* to Lv. 6 *Forever Friend*), period metrics (`Today`, `This Week`, `This Month`, `All Time`), nearest milestone, and dated **Memory Collection**.
 - **Statistics & Milestones** — Weekly focus bar chart, category breakdown, gentle milestones, and manageable **Recent Session History** with period filtering, *View All*, and confirmed individual deletion.
@@ -106,11 +106,11 @@ During focus sessions, your companion rests quietly in your chosen room. When a 
 
 ## Your Personal Sanctuary
 
-Switch freely between **10 free rooms** in the **Room Library** without interrupting your active timer, mission, or music:
+Switch freely between **11 free rooms** in the **Room Library** without interrupting your active timer, mission, or music:
 
 - **Celestial** — *Aurora Sanctuary* (with *Midnight* & *Lavender Dawn* variants), *Celestial Observatory*
 - **Cozy** — *Whispering Cottage*
-- **Fantasy** — *Enchanted Library*, *Cloud Kingdom*, *Little Witch's Atelier*
+- **Fantasy** — *Enchanted Library*, *Cloud Kingdom*, *Little Witch's Atelier*, *Emerald Citadel*
 - **Nature** — *Forest Hideaway*, *Secret Conservatory*
 - **Adventure** — *Midnight Express*, *Underwater Sanctuary*
 

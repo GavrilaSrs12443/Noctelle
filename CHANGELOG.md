@@ -2,6 +2,11 @@
 
 All notable changes to **Noctelle** are documented in this file.
 
+## [Unreleased]
+
+### Rooms
+- Added **Emerald Citadel** (`emerald-citadel`, Fantasy category, free) as the 11th sanctuary room in the Room Library with original `background.webp`, `thumbnail.webp`, and floor-mapped `scene.json`.
+
 ## [v0.9.1] — The Stability Update (2026-12-31)
 
 ### Audio Balancing

@@ -29,7 +29,7 @@ function resolveTheme(mode) {
 }
 
 const DRAWER_META = {
-  room: { title: 'Room Library', sub: '10 free sanctuaries — click to preview, Apply to save', wide: true },
+  room: { title: 'Room Library', sub: '11 free sanctuaries — click to preview, Apply to save', wide: true },
   tasks: { title: 'Focus Tasks', sub: 'Pin a task to your timer and track completed sessions', wide: false },
   companion: { title: 'Companion Sanctuary', sub: 'Interact, rename, or choose your companion', wide: false },
   journey: { title: 'My Journey', sub: 'Every little step matters.', wide: true },

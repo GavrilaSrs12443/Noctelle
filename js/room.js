@@ -133,6 +133,16 @@ const FALLBACK_ROOMS = [
     thumbnail: 'assets/room/witch-atelier/thumbnail.webp',
     scene: 'assets/room/witch-atelier/scene.json',
   },
+  {
+    id: 'emerald-citadel',
+    name: 'Emerald Citadel',
+    category: 'Fantasy',
+    description: 'An emerald-lit fantasy study chamber with an open central carpet.',
+    free: true,
+    background: 'assets/room/emerald-citadel/background.webp',
+    thumbnail: 'assets/room/emerald-citadel/thumbnail.webp',
+    scene: 'assets/room/emerald-citadel/scene.json',
+  },
 ];
 
 const DEFAULT_SCENE = {
