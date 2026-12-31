@@ -6,7 +6,10 @@
   <meta name="description" content="Noctelle — Atmospheric Focus Sanctuary & Virtual Companion. Focus together. Rest together." />
   <meta name="theme-color" content="#070A16" />
   <title>Noctelle — Focus together. Rest together.</title>
-  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="icon" href="./assets/branding/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/branding/icon-32.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="./assets/branding/icon-64.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./assets/branding/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -17,15 +20,26 @@
   <link rel="stylesheet" href="./css/companion.css" />
 </head>
 <body>
+  <!-- Lightweight Non-Blocking Opening Splash (Zero artificial delay; skipped if timer active) -->
+  <div id="app-splash" class="app-splash" aria-hidden="true">
+    <img class="app-splash-bg" src="./assets/branding/noctelle-background.webp" alt="" decoding="async" />
+    <div class="app-splash-veil"></div>
+    <div class="app-splash-identity">
+      <img class="app-splash-logo" src="./assets/branding/noctelle-logo.png" alt="Noctelle" width="96" height="96" />
+      <span class="app-splash-title">Noctelle</span>
+      <span class="app-splash-tagline">Focus together. Rest together.</span>
+    </div>
+  </div>
+
   <a class="skip-link" href="#timer-widget">Skip to focus timer</a>
 
-  <!-- LAYER 0: Live Animated Sky (Visible through the Sanctuary Panoramic Window!) -->
-  <canvas id="atmosphere-canvas" aria-hidden="true"></canvas>
-
-  <!-- LAYER 1: 2.5D Cozy Celestial Sanctuary Room -->
+  <!-- LAYER 0: Room Expansion Pack V1 High-Res Background Stage -->
   <div class="sanctuary-stage" aria-hidden="true">
     <div id="sanctuary-room-layer" class="sanctuary-room-layer"></div>
   </div>
+
+  <!-- LAYER 1: Transparent Room-Specific Environment Animation Overlay -->
+  <canvas id="atmosphere-canvas" aria-hidden="true"></canvas>
 
   <!-- LAYER 2: Atmospheric Lighting Veil -->
   <div class="atmosphere-veil" aria-hidden="true"></div>
@@ -67,7 +81,7 @@
     <header class="topbar">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
-          <img src="./assets/favicon.svg" alt="" width="22" height="22" />
+          <img src="./assets/branding/noctelle-logo.png" alt="Noctelle" width="28" height="28" />
         </div>
         <div class="brand-text">
           <span class="brand-name">Noctelle</span>
@@ -76,11 +90,11 @@
       </div>
 
       <div class="topbar-actions">
-        <button id="stardust-pill-btn" class="stardust-pill" title="Stardust balance — open Collection" aria-label="Stardust balance">
+        <button id="stardust-pill-btn" class="stardust-pill" title="Stardust balance — open My Journey" aria-label="Stardust balance">
           <span aria-hidden="true">✦</span>
           <span id="header-stardust" class="tabular-nums">0</span>
         </button>
-        <button id="btn-cycle-theme" class="icon-btn" title="Switch Theme: Dark / Light / System" aria-label="Switch theme mode">
+        <button id="btn-cycle-theme" class="icon-btn" title="Switch Theme: Dark / Light" aria-label="Switch theme mode">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
         </button>
         <button id="btn-distraction-free" class="icon-btn" title="Distraction-Free Mode (D) — hide menus" aria-label="Toggle Distraction-Free Mode" aria-pressed="false">
@@ -102,17 +116,17 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>
         <span>Tasks</span>
       </button>
-      <button class="nav-btn" data-view="room" title="Room & Lighting">
+      <button class="nav-btn" data-view="room" title="Room Library">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9.5Z"/><path d="M9 21v-6h6v6"/></svg>
-        <span>Room</span>
+        <span>Rooms</span>
       </button>
       <button class="nav-btn" data-view="companion" title="Companion Sanctuary">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 20c4.5 0 8-3 8-7.5 0-2.5-1.1-4.8-2.5-6.5L19 3l-3.5 1.5C14.4 4.2 13.2 4 12 4s-2.4.2-3.5.5L5 3l1.5 3C5.1 7.7 4 10 4 12.5 4 17 7.5 20 12 20Z"/><circle cx="9.5" cy="12" r="1"/><circle cx="14.5" cy="12" r="1"/></svg>
         <span>Companion</span>
       </button>
-      <button class="nav-btn" data-view="collection" title="Stardust Collection">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6-4.5-4.2 6.1-.7L12 2Z"/></svg>
-        <span>Collection</span>
+      <button class="nav-btn" data-view="journey" title="My Journey">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M12 11.2c-.8-1-2.5-1-3.1.2-.5 1 0 2.3 3.1 4.1 3.1-1.8 3.6-3.1 3.1-4.1-.6-1.2-2.3-1.2-3.1-.2Z"/></svg>
+        <span>Journey</span>
       </button>
       <button class="nav-btn" data-view="statistics" title="Focus Statistics">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 20h16M7 16v-5M12 16V7M17 16v-8"/></svg>
@@ -144,7 +158,7 @@
       </div>
 
       <!-- Expandable Focus Method Selector Panel -->
-      <div id="timer-expanded-panel" class="method-panel hidden">
+      <div id="timer-expanded-panel" class="method-panel" aria-hidden="true" inert>
         <div class="method-option-list" role="radiogroup" aria-label="Focus method">
           <button class="mode-tab method-option active" role="radio" aria-checked="true" data-mode="pomodoro">
             <span class="method-opt-name">Pomodoro</span>
@@ -173,6 +187,10 @@
           <input id="custom-focus-min" type="number" min="1" max="180" value="30" />
           <label for="custom-break-min">Break</label>
           <input id="custom-break-min" type="number" min="1" max="60" value="5" />
+          <select id="custom-purpose-select" class="select" style="width:auto; min-height:28px; font-size:11px; padding:2px 6px;" aria-label="Custom timer purpose">
+            <option value="focus">Focus</option>
+            <option value="break">Personal / Break</option>
+          </select>
           <button id="btn-apply-custom" class="btn btn-secondary btn-sm">Apply</button>
         </div>
       </div>
@@ -242,35 +260,17 @@
       </div>
 
       <main id="main-content" class="drawer-body">
-        <!-- ==================== PANEL: ROOM CUSTOMIZATION & ATMOSPHERE ==================== -->
-        <section id="view-room" class="view-section" aria-label="Room and Atmosphere Customization">
-          <div class="panel-surface form-stack">
-            <h3 class="popover-title">Window Atmosphere</h3>
-            <p class="setting-desc">Changes the live sky outside the panoramic window and ambient room mood.</p>
-            <div id="scene-grid" class="scene-grid"></div>
-          </div>
+        <!-- ==================== PANEL: FREE ROOM LIBRARY ==================== -->
+        <section id="view-room" class="view-section" aria-label="Free Room Library">
+          <div id="room-category-tabs" class="room-cat-tabs" role="tablist" aria-label="Room categories"></div>
+          <div id="room-preview-bar" class="room-preview-bar"></div>
+          <div id="room-library-grid" class="room-library-grid"></div>
 
-          <div class="panel-surface form-stack">
-            <h3 class="popover-title">Desk Lamp & Room Lighting</h3>
-            <div class="field-group">
-              <span class="field-label">Lamp Color</span>
-              <div id="room-lamp-swatches" class="swatch-row"></div>
-            </div>
+          <div class="panel-surface form-stack" style="margin-top: 14px;">
+            <h3 class="popover-title">Room Lighting</h3>
             <div class="field-group">
               <span class="field-label">Lighting Preset</span>
               <div id="room-lighting-swatches" class="swatch-row"></div>
-            </div>
-          </div>
-
-          <div class="panel-surface form-stack">
-            <h3 class="popover-title">Camera Framing & Companion Spot</h3>
-            <div class="field-group">
-              <span class="field-label">Camera View</span>
-              <div id="room-camera-swatches" class="swatch-row"></div>
-            </div>
-            <div class="field-group">
-              <span class="field-label">Companion Resting Spot</span>
-              <div id="room-spot-swatches" class="swatch-row"></div>
             </div>
           </div>
         </section>
@@ -429,9 +429,14 @@
               <div id="room-companion-title" style="font-weight:600; font-size:14px; color:var(--text-primary);">Lumi · Lunar Cat</div>
               <div class="playground-actions">
                 <button class="btn btn-primary btn-sm" data-companion-action="pet">Pet</button>
-                <button class="btn btn-secondary btn-sm" data-companion-action="play">Play</button>
-                <button class="btn btn-secondary btn-sm" data-companion-action="treat">Give Treat</button>
-                <button class="btn btn-secondary btn-sm" data-companion-action="toy">Use Toy</button>
+                <button class="btn btn-secondary btn-sm" data-companion-action="play">Play Together</button>
+                <button class="btn btn-secondary btn-sm" data-companion-action="call">Call</button>
+                <button class="btn btn-secondary btn-sm" data-companion-action="rest">Rest Together</button>
+                <button class="btn btn-secondary btn-sm" data-companion-action="greet">Greet</button>
+              </div>
+              <div class="playground-actions-secondary">
+                <button class="btn btn-tertiary btn-sm" data-companion-action="toy">Use Toy</button>
+                <button class="btn btn-tertiary btn-sm" data-companion-action="treat">Give Treat</button>
               </div>
               <p id="room-state-caption" class="setting-desc">Your chosen companion stays with you until the mission is complete or ended.</p>
             </div>
@@ -448,11 +453,13 @@
               <div id="companion-roster" class="companion-roster"></div>
             </div>
 
-            <!-- Equipped Gear & Completed Missions -->
+            <!-- Compact Owned Gear Inventory & Journey Shortcut -->
             <div class="panel-surface form-stack">
-              <h3 class="popover-title">Equipped Sanctuary</h3>
-              <div id="equipped-summary" class="form-stack" style="gap:6px; font-size:13px; color:var(--text-secondary);"></div>
-              <button id="btn-goto-collection" class="btn btn-secondary btn-sm">Customize Gear in Collection</button>
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                <h3 class="popover-title">Owned Gear</h3>
+                <button id="btn-goto-journey" class="btn btn-tertiary btn-sm">Open My Journey</button>
+              </div>
+              <div id="owned-gear-list" class="owned-gear-grid"></div>
             </div>
 
             <div class="panel-surface form-stack">
@@ -462,22 +469,44 @@
           </div>
         </section>
 
-        <!-- ==================== PANEL: COLLECTION ==================== -->
-        <section id="view-collection" class="view-section" aria-label="Stardust Collection">
-          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
-            <div id="collection-tabs" class="collection-tabs" style="margin-bottom:0;" role="tablist" aria-label="Collection categories">
-              <button class="filter-pill active" role="tab" aria-selected="true" data-cat="all">All Gear</button>
-              <button class="filter-pill" role="tab" aria-selected="false" data-cat="toy">Toys</button>
-              <button class="filter-pill" role="tab" aria-selected="false" data-cat="bed">Beds</button>
-              <button class="filter-pill" role="tab" aria-selected="false" data-cat="accessory">Accessories</button>
-              <button class="filter-pill" role="tab" aria-selected="false" data-cat="decor">Decor</button>
+        <!-- ==================== PANEL: MY JOURNEY ==================== -->
+        <section id="view-journey" class="view-section" aria-label="My Journey">
+          <div class="journey-stack">
+            <!-- Top Stardust Balance & Companion Selector -->
+            <div class="journey-top-row">
+              <div id="journey-companion-selector" class="journey-comp-selector" role="group" aria-label="Select companion journey"></div>
+              <div class="stardust-pill journey-stardust-pill" title="Current Stardust balance" style="cursor:default;">
+                <span aria-hidden="true">✦</span>
+                <span id="journey-stardust" class="tabular-nums">0</span>
+              </div>
             </div>
-            <div class="stardust-pill" style="cursor:default;">
-              <span aria-hidden="true">✦</span>
-              <span id="collection-stardust" class="tabular-nums">0</span>
+
+            <!-- Companion Hero Profile -->
+            <div id="journey-hero-profile" class="journey-hero"></div>
+
+            <!-- Journey Period Filter -->
+            <div class="journey-period-bar" id="journey-period-tabs" role="group" aria-label="Journey time period">
+              <button class="journey-period-btn" data-journey-period="today" aria-pressed="false">Today</button>
+              <button class="journey-period-btn" data-journey-period="week" aria-pressed="false">This Week</button>
+              <button class="journey-period-btn" data-journey-period="month" aria-pressed="false">This Month</button>
+              <button class="journey-period-btn active" data-journey-period="all" aria-pressed="true">All Time</button>
             </div>
+
+            <!-- Journey Overview (Max 3 Key Metrics or Friendly Empty State) -->
+            <div id="journey-overview"></div>
+
+            <!-- Next Milestone -->
+            <div id="journey-next-milestone" class="journey-milestone-box"></div>
+
+            <!-- Memory Collection -->
+            <div class="journey-memories-section">
+              <h3 class="journey-section-title" style="margin-bottom:8px;">Memory Collection</h3>
+              <div id="journey-memories" class="journey-memories-grid"></div>
+            </div>
+
+            <!-- Gentle Motivation -->
+            <p id="journey-motivation" class="journey-motivation">Every little step matters.</p>
           </div>
-          <div id="collection-grid" class="collection-grid"></div>
         </section>
 
         <!-- ==================== PANEL: STATISTICS ==================== -->
@@ -499,7 +528,19 @@
             <div id="stats-milestones-grid" class="milestones-grid"></div>
           </div>
           <div class="panel-surface">
-            <h3 class="popover-title" style="margin-bottom:10px;">Recent Session History</h3>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+              <h3 class="popover-title">Recent Session History</h3>
+              <div style="display:flex; align-items:center; gap:6px;">
+                <label for="stats-history-period" class="sr-only">Filter history period</label>
+                <select id="stats-history-period" class="select" style="width:auto; min-height:30px; font-size:12px;">
+                  <option value="all">All Time</option>
+                  <option value="today">Today</option>
+                  <option value="week">This Week</option>
+                  <option value="month">This Month</option>
+                </select>
+                <button id="btn-toggle-all-history" class="btn btn-tertiary btn-sm hidden">View All History</button>
+              </div>
+            </div>
             <div id="stats-history-list" class="history-list"></div>
           </div>
         </section>
@@ -537,19 +578,22 @@
                 <button id="toggle-autostart" class="toggle" role="switch" aria-checked="false" aria-label="Auto-start next session"></button>
               </div>
               <div class="setting-row">
-                <div><div class="setting-title">Completion Chime & Notification</div><div class="setting-desc">Harmonic bell + browser notification</div></div>
+                <div><div class="setting-title">Completion Chime & Notification</div><div class="setting-desc">Soft chime + browser/in-app notification</div></div>
                 <button id="toggle-notifications" class="toggle" role="switch" aria-checked="true" aria-label="Completion sound and notification"></button>
+              </div>
+              <div class="setting-row">
+                <div><div class="setting-title">Pause Media When Timer Ends</div><div class="setting-desc">Pauses active music or YouTube when timer reaches zero</div></div>
+                <button id="toggle-pause-media" class="toggle" role="switch" aria-checked="false" aria-label="Pause media when timer ends"></button>
               </div>
             </div>
 
             <div class="panel-surface">
               <h3 class="popover-title" style="margin-bottom:8px;">Appearance & Performance</h3>
               <div class="setting-row">
-                <div><div class="setting-title">Theme Mode</div><div class="setting-desc">Dark Midnight, Lavender Dawn, or System</div></div>
+                <div><div class="setting-title">Theme Mode</div><div class="setting-desc">Dark Midnight or Light Lavender Dawn</div></div>
                 <select id="set-theme-mode" class="select" style="width:138px;" aria-label="Theme mode">
                   <option value="dark">Dark (Midnight)</option>
                   <option value="light">Light (Dawn)</option>
-                  <option value="system">System</option>
                 </select>
               </div>
               <div class="setting-row">
@@ -570,6 +614,27 @@
                 <button id="btn-import-json" class="btn btn-secondary btn-sm">Import Backup</button>
                 <input id="import-file-input" type="file" accept="application/json,.json" class="hidden" />
                 <button id="btn-reset-data" class="btn btn-danger btn-sm">Reset All Data</button>
+              </div>
+            </div>
+
+            <!-- About Noctelle -->
+            <div id="about-noctelle-card" class="panel-surface about-noctelle-card">
+              <div class="about-header">
+                <img class="about-logo" src="./assets/branding/icon-192.png" alt="Noctelle logo" width="52" height="52" />
+                <div class="about-title-block">
+                  <div class="about-title-row">
+                    <h3 id="about-app-name" class="popover-title">Noctelle</h3>
+                    <span id="about-app-version" class="about-version-tag">v0.9.0</span>
+                  </div>
+                  <p id="about-app-tagline" class="setting-desc">Focus together. Rest together.</p>
+                </div>
+              </div>
+              <p id="about-app-desc" class="about-desc">
+                Noctelle is a cozy virtual study sanctuary designed to help you focus, build meaningful routines, and enjoy productive moments with adorable companions. A peaceful space to study, work, rest, and grow at your own pace.
+              </p>
+              <div class="about-meta-row">
+                <span id="about-app-status" class="about-meta-item">The Sanctuary Update · Pre-release / In Development</span>
+                <a id="about-app-repo" class="about-repo-link" href="https://github.com/GavrilaSrs12443/Noctelle" target="_blank" rel="noopener noreferrer">GitHub Repository ↗</a>
               </div>
             </div>
           </div>
@@ -595,6 +660,7 @@
         <div class="dock-track-meta">
           <div class="dock-title-row">
             <span id="dock-track-title" class="dock-track-title">Under the Aurora</span>
+            <span id="dock-source-badge" class="dock-source-badge">Originals</span>
             <button id="dock-fav-btn" class="dock-fav-btn" title="Save to Favorites" aria-label="Toggle favorite" aria-pressed="false">♥</button>
           </div>
           <div class="dock-seek-row">
@@ -606,12 +672,15 @@
       </div>
 
       <div class="dock-center">
-        <button id="btn-open-music" class="btn btn-secondary btn-sm" title="Open Expanded Music Player & Library">
-          <span>Music<span class="dock-label-long"> Player</span></span>
+        <button id="btn-open-music" class="btn btn-secondary btn-sm" title="Open Music Library">
+          <span>Music<span class="dock-label-long"> Library</span></span>
         </button>
         <button id="btn-open-mixer" class="btn btn-secondary btn-sm" title="Open Ambient Sound Mixer">
           <span>Ambience</span>
           <span id="mixer-active-count" class="tabular-nums" style="color:var(--accent-moonlight);"></span>
+        </button>
+        <button id="btn-open-audio-settings" class="icon-btn" title="Audio Channel Settings (Music, Ambience, SFX)" aria-label="Audio channel settings" style="width:34px; height:34px;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
         </button>
       </div>
 
@@ -659,9 +728,9 @@
         <button class="icon-btn" data-close-popover aria-label="Close more menu">✕</button>
       </div>
       <div class="more-menu-list">
-        <button class="more-menu-item" data-more-view="collection">
-          <span>Collection Shop</span>
-          <span class="setting-desc">Unlock companions &amp; decor</span>
+        <button class="more-menu-item" data-more-view="journey">
+          <span>My Journey</span>
+          <span class="setting-desc">Companion bond, memories &amp; progress</span>
         </button>
         <button class="more-menu-item" data-more-view="statistics">
           <span>Statistics &amp; Milestones</span>
@@ -723,7 +792,7 @@
       <div class="popover-header" style="margin-bottom:12px;">
         <div>
           <h2 id="music-modal-title" class="popover-title">Noctelle Music Player</h2>
-          <p class="setting-desc">Noctelle Originals, Favorites, Local Audio, YouTube &amp; Spotify.</p>
+          <p class="setting-desc">Noctelle Originals, Favorites, Local Music &amp; YouTube.</p>
         </div>
         <button class="icon-btn" data-close-popover aria-label="Close music player">✕</button>
       </div>
@@ -734,6 +803,7 @@
         <div class="exp-meta-col">
           <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px;">
             <div style="min-width:0;">
+              <div id="exp-source-badge" class="exp-source-badge">Active Source: Originals</div>
               <div id="exp-track-title" class="exp-track-title">Under the Aurora</div>
               <div id="exp-track-sub" class="setting-desc">Noctelle Originals · Lo-fi</div>
             </div>
@@ -774,13 +844,12 @@
         </div>
       </div>
 
-      <!-- 5 Library Categories -->
+      <!-- 4 Library Categories -->
       <div class="music-source-tabs" role="tablist" aria-label="Music library categories">
         <button class="filter-pill active" role="tab" aria-selected="true" data-music-tab="originals">Noctelle Originals</button>
         <button class="filter-pill" role="tab" aria-selected="false" data-music-tab="favorites">Favorites</button>
         <button class="filter-pill" role="tab" aria-selected="false" data-music-tab="local">Local Music</button>
         <button class="filter-pill" role="tab" aria-selected="false" data-music-tab="youtube">YouTube</button>
-        <button class="filter-pill" role="tab" aria-selected="false" data-music-tab="spotify">Spotify</button>
       </div>
 
       <div id="music-tab-originals">
@@ -813,18 +882,75 @@
           <span class="setting-desc">Enter a YouTube link above to display the official player.</span>
         </div>
       </div>
+    </div>
+  </div>
 
-      <div id="music-tab-spotify" class="hidden">
-        <form id="spotify-form" style="display:flex; gap:8px;">
-          <label for="spotify-url-input" class="sr-only">Spotify track, album, or playlist URL</label>
-          <input id="spotify-url-input" class="input" type="url" placeholder="Paste open.spotify.com track, album, or playlist URL..." required />
-          <button type="submit" class="btn btn-primary btn-sm">Embed</button>
-        </form>
-        <p id="spotify-status-msg" class="setting-desc" style="margin-top:8px;">
-          Uses the official Spotify Embed player without extracting audio.
-        </p>
-        <div id="spotify-embed-slot" class="spotify-embed-frame">
-          <span class="setting-desc">Paste any Spotify link above to load the official Spotify player.</span>
+  <!-- ==================== POPOVER: INDEPENDENT AUDIO CHANNELS ==================== -->
+  <div id="popover-audio-settings" class="popover-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="audio-settings-title">
+    <div class="popover-panel" style="max-width:440px;">
+      <div class="popover-header" style="margin-bottom:14px;">
+        <div>
+          <h2 id="audio-settings-title" class="popover-title">Audio Channels</h2>
+          <p class="setting-desc">Independent controls for Music, Ambience, and Sound Effects.</p>
+        </div>
+        <button class="icon-btn" data-close-popover aria-label="Close audio settings">✕</button>
+      </div>
+
+      <div class="audio-channels-stack">
+        <div class="audio-channel-card">
+          <div class="audio-channel-head">
+            <div>
+              <div class="setting-title">Master Volume &amp; Mute</div>
+              <div class="setting-desc">Scales all audio; mute preserves channel sliders</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px;">
+              <span id="ch-master-val" class="mixer-val tabular-nums">75%</span>
+              <button id="toggle-master-mute" class="toggle" role="switch" aria-checked="false" aria-label="Toggle master mute"></button>
+            </div>
+          </div>
+          <input id="ch-master-volume" class="slider" type="range" min="0" max="100" value="75" aria-label="Master volume" />
+        </div>
+
+        <div class="audio-channel-card">
+          <div class="audio-channel-head">
+            <div>
+              <div class="setting-title">Music Volume</div>
+              <div class="setting-desc">Originals, Local Music &amp; YouTube</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px;">
+              <span id="ch-music-val" class="mixer-val tabular-nums">70%</span>
+              <button id="toggle-ch-music" class="toggle" role="switch" aria-checked="true" aria-label="Enable music channel"></button>
+            </div>
+          </div>
+          <input id="ch-music-volume" class="slider" type="range" min="0" max="100" value="70" aria-label="Music volume" />
+        </div>
+
+        <div class="audio-channel-card">
+          <div class="audio-channel-head">
+            <div>
+              <div class="setting-title">Ambience Volume</div>
+              <div class="setting-desc">Rain, Fireplace, Ocean &amp; Night Forest</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px;">
+              <span id="ch-ambience-val" class="mixer-val tabular-nums">85%</span>
+              <button id="toggle-ch-ambience" class="toggle" role="switch" aria-checked="true" aria-label="Enable ambience channel"></button>
+            </div>
+          </div>
+          <input id="ch-ambience-volume" class="slider" type="range" min="0" max="100" value="85" aria-label="Ambience volume" />
+        </div>
+
+        <div class="audio-channel-card">
+          <div class="audio-channel-head">
+            <div>
+              <div class="setting-title">Sound Effects Volume</div>
+              <div class="setting-desc">Session/mission complete &amp; companion pet/play only</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px;">
+              <span id="ch-sfx-val" class="mixer-val tabular-nums">80%</span>
+              <button id="toggle-ch-sfx" class="toggle" role="switch" aria-checked="true" aria-label="Enable sound effects"></button>
+            </div>
+          </div>
+          <input id="ch-sfx-volume" class="slider" type="range" min="0" max="100" value="80" aria-label="Sound effects volume" />
         </div>
       </div>
     </div>

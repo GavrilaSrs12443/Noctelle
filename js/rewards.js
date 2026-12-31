@@ -7,14 +7,134 @@ import { store, todayKey } from './store.js';
 import { getItemSVG } from './illustrations.js';
 import { showToast } from './ui.js';
 
+export const COMPANION_ID_MAP = {
+  cat: 'lunar-cat',
+  bunny: 'cloud-bunny',
+  fox: 'arctic-fox',
+  penguin: 'aurora-penguin',
+  bear: 'polar-bear',
+  dragon: 'moon-dragon',
+  owl: 'starlit-owl',
+  shiba: 'blossom-shiba',
+};
+
+export function normalizeCompanionId(id) {
+  if (!id) return 'lunar-cat';
+  if (COMPANION_ID_MAP[id]) return COMPANION_ID_MAP[id];
+  return COMPANIONS.some((c) => c.id === id) ? id : 'lunar-cat';
+}
+
 export const COMPANIONS = [
-  { id: 'cat', name: 'Lunar Cat', species: 'Cat', gait: 'walk', cost: 0, desc: 'Soft midnight feline that walks smoothly around the rug.' },
-  { id: 'bunny', name: 'Cloud Bunny', species: 'Bunny', gait: 'hop', cost: 0, desc: 'Plush moonlit bunny that hops playfully across the room.' },
-  { id: 'fox', name: 'Arctic Fox', species: 'Arctic Fox', gait: 'walk', cost: 0, desc: 'Fluffy frost-white fox with gentle twilight ears.' },
-  { id: 'penguin', name: 'Aurora Penguin', species: 'Penguin', gait: 'waddle', cost: 0, desc: 'Cozy round penguin that waddles happily during breaks.' },
-  { id: 'bear', name: 'Polar Bear', species: 'Polar Bear', gait: 'walk', cost: 0, desc: 'Warm calm polar bear cub for long focus missions.' },
-  { id: 'dragon', name: 'Moon Dragon', species: 'Moon Dragon', gait: 'glide', cost: 0, desc: 'Tiny celestial dragon that glides softly above the rug.' },
+  {
+    id: 'lunar-cat',
+    name: 'Lunar Cat',
+    species: 'Cat',
+    gait: 'walk',
+    gaitLabel: 'Walks calmly',
+    speed: 0.10,
+    folder: 'lunar-cat',
+    thumbnail: 'assets/companion/lunar-cat/cat-idle-preview.png',
+    preview: 'assets/companion/lunar-cat/cat-idle-preview.png',
+    cost: 0,
+    desc: 'Soft midnight feline with a crescent brow mark.',
+  },
+  {
+    id: 'cloud-bunny',
+    name: 'Cloud Bunny',
+    species: 'Bunny',
+    gait: 'hop',
+    gaitLabel: 'Hops playfully',
+    speed: 0.125,
+    folder: 'cloud-bunny',
+    thumbnail: 'assets/companion/cloud-bunny/thumbnail.png',
+    preview: 'assets/companion/cloud-bunny/cloud-bunny-idle-preview.png',
+    cost: 0,
+    desc: 'Plush moonlit bunny that hops softly across the floor.',
+  },
+  {
+    id: 'arctic-fox',
+    name: 'Arctic Fox',
+    species: 'Arctic Fox',
+    gait: 'walk',
+    gaitLabel: 'Walks gracefully',
+    speed: 0.108,
+    folder: 'arctic-fox',
+    thumbnail: 'assets/companion/arctic-fox/thumbnail.png',
+    preview: 'assets/companion/arctic-fox/arctic-fox-idle-preview.png',
+    cost: 0,
+    desc: 'Fluffy frost-white fox with gentle twilight ears.',
+  },
+  {
+    id: 'aurora-penguin',
+    name: 'Aurora Penguin',
+    species: 'Penguin',
+    gait: 'waddle',
+    gaitLabel: 'Waddles happily',
+    speed: 0.082,
+    folder: 'aurora-penguin',
+    thumbnail: 'assets/companion/aurora-penguin/thumbnail.png',
+    preview: 'assets/companion/aurora-penguin/aurora-penguin-idle-preview.png',
+    cost: 0,
+    desc: 'Cozy round penguin that waddles cheerfully on breaks.',
+  },
+  {
+    id: 'polar-bear',
+    name: 'Polar Bear',
+    species: 'Polar Bear',
+    gait: 'quadruped',
+    gaitLabel: 'Strolls on four paws',
+    speed: 0.088,
+    folder: 'polar-bear',
+    thumbnail: 'assets/companion/polar-bear/thumbnail.png',
+    preview: 'assets/companion/polar-bear/polar-bear-idle-preview.png',
+    cost: 0,
+    desc: 'Warm calm polar bear cub for long focus missions.',
+  },
+  {
+    id: 'moon-dragon',
+    name: 'Moon Dragon',
+    species: 'Moon Dragon',
+    gait: 'flutter',
+    gaitLabel: 'Flutters & glides',
+    speed: 0.116,
+    folder: 'moon-dragon',
+    thumbnail: 'assets/companion/moon-dragon/thumbnail.png',
+    preview: 'assets/companion/moon-dragon/moon-dragon-idle-preview.png',
+    cost: 0,
+    desc: 'Tiny celestial dragon that flutters softly above the floor.',
+  },
+  {
+    id: 'starlit-owl',
+    name: 'Starlit Owl',
+    species: 'Owl',
+    gait: 'flight',
+    gaitLabel: 'Glides silently',
+    speed: 0.118,
+    folder: 'starlit-owl',
+    thumbnail: 'assets/companion/starlit-owl/thumbnail.png',
+    preview: 'assets/companion/starlit-owl/owl-idle-preview.png',
+    cost: 0,
+    desc: 'Quiet starry owl that glides gently through the sanctuary.',
+  },
+  {
+    id: 'blossom-shiba',
+    name: 'Blossom Shiba',
+    species: 'Shiba Inu',
+    gait: 'trot',
+    gaitLabel: 'Trots brightly',
+    speed: 0.122,
+    folder: 'blossom-shiba',
+    thumbnail: 'assets/companion/blossom-shiba/thumbnail.png',
+    preview: 'assets/companion/blossom-shiba/blossom-shiba-idle-preview.png',
+    cost: 0,
+    desc: 'Cheerful petal-kissed Shiba that trots eagerly on breaks.',
+  },
 ];
+
+export function getCompanionById(id) {
+  const norm = normalizeCompanionId(id);
+  return COMPANIONS.find((c) => c.id === norm) || COMPANIONS[0];
+}
 
 export const COLLECTION_ITEMS = [
   { id: 'bed_cloud', slot: 'bed', category: 'bed', name: 'Cloud Cushion', cost: 0, desc: 'Plush lavender-tinted resting pillow.' },
@@ -69,9 +189,14 @@ export const MILESTONES = [
   },
   {
     id: 'sanctuary_curator',
-    title: 'Sanctuary Curator',
-    desc: 'Unlock at least 2 new sanctuary gear items.',
-    check: (s) => (s.rewards.ownedItems?.length || 0) >= 5,
+    title: 'Kindred Spirits',
+    desc: 'Focus with at least 2 different companions on your journey.',
+    check: (s) => {
+      const distinct = new Set(
+        (s.sessions || []).filter((x) => x.companionId).map((x) => normalizeCompanionId(x.companionId))
+      );
+      return distinct.size >= 2 || (s.rewards.ownedItems?.length || 0) >= 5;
+    },
   },
 ];
 
@@ -89,14 +214,24 @@ export function evaluateMilestones(state) {
   return newlyUnlocked;
 }
 
-export function awardFocusSession({ sessionId, durationMinutes, mode, taskId, taskTitle, category }) {
+export function awardFocusSession({
+  sessionId,
+  durationMinutes,
+  mode,
+  taskId,
+  taskTitle,
+  category,
+  completed = true,
+}) {
   const state = store.get();
   if (!sessionId || state.timer.rewardedSessionIds.includes(sessionId)) {
-    return null; // Anti-double-reward guard
+    return null; // Anti-double-reward & anti-duplicate-session guard
   }
 
   const cleanMins = Math.max(0, Math.round(durationMinutes * 10) / 10);
-  const stardustEarned = Math.floor(cleanMins / 5);
+  if (cleanMins <= 0) return null;
+
+  const stardustEarned = completed ? Math.floor(cleanMins / 5) : 0;
   const dateStr = todayKey();
   let dailyBonus = 0;
   let missionCompleted = false;
@@ -105,17 +240,24 @@ export function awardFocusSession({ sessionId, durationMinutes, mode, taskId, ta
 
   store.update((s) => {
     s.timer.rewardedSessionIds.push(sessionId);
-    if (s.timer.rewardedSessionIds.length > 150) {
-      s.timer.rewardedSessionIds = s.timer.rewardedSessionIds.slice(-150);
+    if (s.timer.rewardedSessionIds.length > 200) {
+      s.timer.rewardedSessionIds = s.timer.rewardedSessionIds.slice(-200);
     }
 
     const activeMissionName = s.mission?.status === 'active' ? s.mission.name : null;
+    const attributedCompanionId = normalizeCompanionId(
+      s.mission?.status === 'active' && s.mission.companionId
+        ? s.mission.companionId
+        : s.companion.activeId
+    );
 
     s.sessions.unshift({
       id: sessionId,
       date: dateStr,
       timestamp: Date.now(),
       durationMinutes: cleanMins,
+      completed: Boolean(completed),
+      companionId: attributedCompanionId,
       mode,
       taskId: taskId || null,
       taskTitle: taskTitle || activeMissionName || 'Focus Session',
@@ -128,11 +270,14 @@ export function awardFocusSession({ sessionId, durationMinutes, mode, taskId, ta
       const task = s.tasks.find((t) => t.id === taskId);
       if (task) {
         task.actualMinutes = Math.round(((task.actualMinutes || 0) + cleanMins) * 10) / 10;
-        task.completedSessions = (task.completedSessions || 0) + 1;
+        if (completed) {
+          task.completedSessions = (task.completedSessions || 0) + 1;
+        }
+        task.lastCompanionId = attributedCompanionId;
       }
     }
 
-    // Advance Active Mission Focus Progress (ONLY actual completed focus time — breaks & pauses excluded!)
+    // Advance Active Mission Focus Progress (actual focus time — breaks & pauses excluded!)
     if (
       s.mission?.status === 'active' &&
       s.mission.id &&
@@ -162,6 +307,7 @@ export function awardFocusSession({ sessionId, durationMinutes, mode, taskId, ta
       .reduce((acc, sess) => acc + sess.durationMinutes, 0);
 
     if (
+      completed &&
       todayTotal >= (s.settings.dailyGoalMinutes || 60) &&
       !s.rewards.dailyBonusDates.includes(dateStr)
     ) {
@@ -183,6 +329,7 @@ export function awardFocusSession({ sessionId, durationMinutes, mode, taskId, ta
     missionSummary,
     newMilestones,
     durationMinutes: cleanMins,
+    completed: Boolean(completed),
   };
 }
 

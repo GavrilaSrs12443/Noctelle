@@ -1,16 +1,30 @@
 /* ==========================================================================
-   Noctelle — Audio Pack V1 Engine (Real MP3 HTMLAudioElement)
-   - Reads assets/audio/playlist.json (Noctelle Originals, Ambience, SFX)
-   - Persistent playback across menu switches, themes, and break transitions
-   - Dual-element crossfade looping for Rain, Fireplace, Ocean, Night Forest
-   - Event-driven Companion & Mission SFX
-   - Local Audio import + Official YouTube IFrame API + Official Spotify Embed
+   Noctelle — Centralized Audio Source Manager & Independent Channel Engine
+   - Strictly ONE music source active at a time:
+     1. Noctelle Originals (HTMLAudioElement)
+     2. Local Music (HTMLAudioElement)
+     3. YouTube (Official YouTube IFrame Player API)
+   - Detects native playback inside YouTube embed and pauses previous source
+   - Independent Audio Channels: Master, Music, Ambience, SFX, Master Mute
+   - Never autoplays on page refresh; persists all preferences to localStorage
    ========================================================================== */
 
 import { store } from './store.js';
 import { escapeHTML, showToast } from './ui.js';
 
 const PLAYLIST_URL = './assets/audio/playlist.json';
+const VALID_SFX_EVENTS = new Set([
+  'session-complete',
+  'mission-complete',
+  'pet-reaction',
+  'toy-play',
+]);
+
+const SOURCE_LABELS = {
+  originals: 'Originals',
+  local: 'Local',
+  youtube: 'YouTube',
+};
 
 const FALLBACK_MANIFEST = {
   version: 1,
@@ -104,16 +118,17 @@ class CrossfadeAmbientChannel {
     this.active = this.a;
     this.standby = this.b;
     this.targetVol = 0;
-    this.masterVol = 0.75;
+    this.channelMaster = 0.85;
     this.running = false;
     this.crossfading = false;
     this.timerId = null;
+    this.fadeId = null;
   }
 
-  setVolume(channelVol, masterVol) {
+  setVolume(channelVol, channelMaster, allowStart = true) {
     this.targetVol = Math.max(0, Math.min(1, channelVol));
-    this.masterVol = Math.max(0, Math.min(1, masterVol));
-    const effective = this.targetVol * this.masterVol;
+    this.channelMaster = Math.max(0, Math.min(1, channelMaster));
+    const effective = this.targetVol * this.channelMaster;
 
     if (effective <= 0.002) {
       this.stop();
@@ -121,6 +136,7 @@ class CrossfadeAmbientChannel {
     }
 
     if (!this.running) {
+      if (!allowStart) return; // Never autoplay on page refresh!
       this.running = true;
       this.active.currentTime = 0;
       this.active.volume = effective;
@@ -137,8 +153,7 @@ class CrossfadeAmbientChannel {
       if (!this.running || this.crossfading) return;
       const dur = this.active.duration;
       if (!Number.isFinite(dur) || dur <= 3) return;
-      const remaining = dur - this.active.currentTime;
-      if (remaining <= 1.8) {
+      if (dur - this.active.currentTime <= 1.8) {
         this.triggerCrossfade();
       }
     }, 250);
@@ -153,23 +168,24 @@ class CrossfadeAmbientChannel {
     incoming.play().catch(() => {});
 
     const steps = 16;
-    const stepMs = 100;
     let step = 0;
-    const fadeId = window.setInterval(() => {
+    if (this.fadeId) clearInterval(this.fadeId);
+    this.fadeId = window.setInterval(() => {
       step += 1;
       const frac = Math.min(1, step / steps);
-      const effective = this.targetVol * this.masterVol;
+      const effective = this.targetVol * this.channelMaster;
       outgoing.volume = Math.max(0, effective * (1 - frac));
       incoming.volume = Math.min(1, effective * frac);
       if (frac >= 1 || !this.running) {
-        clearInterval(fadeId);
+        clearInterval(this.fadeId);
+        this.fadeId = null;
         outgoing.pause();
         outgoing.currentTime = 0;
         this.active = incoming;
         this.standby = outgoing;
         this.crossfading = false;
       }
-    }, stepMs);
+    }, 100);
   }
 
   stop() {
@@ -178,6 +194,10 @@ class CrossfadeAmbientChannel {
     if (this.timerId) {
       clearInterval(this.timerId);
       this.timerId = null;
+    }
+    if (this.fadeId) {
+      clearInterval(this.fadeId);
+      this.fadeId = null;
     }
     this.a.pause();
     this.b.pause();
@@ -193,28 +213,37 @@ export class AudioEngine {
     this.ambienceCatalog = [...FALLBACK_MANIFEST.ambience];
     this.sfxCatalog = [...FALLBACK_MANIFEST.sfx];
 
-    // Primary persistent HTMLAudioElement (never destroyed on navigation/theme/break!)
+    // Centralized Audio Source Manager state
+    this.activeSource = store.get().audio.activeSource || 'originals';
+    this.switchToken = 0; // Prevents race conditions during rapid source switching
+    this.isPlaying = false;
+    this.isSeeking = false;
+    this.userInteractedAmbience = false;
+
+    // 1 & 2. Single persistent HTMLAudioElement for Noctelle Originals & Local Music
     this.musicEl = new Audio();
     this.musicEl.preload = 'metadata';
-    this.isMusicPlaying = false;
-    this.sourceMode = 'originals'; // 'originals' | 'local'
-    this.localTracks = []; // { id, title, artist, genre, src, cover, durationSeconds }
+    this.localTracks = [];
     this.localIndex = 0;
-    this.isSeeking = false;
 
-    // Crossfade Ambient Channels & SFX Cache
+    // 3. YouTube IFrame Player API state
+    this.ytPlayer = null;
+    this.ytReady = false;
+    this.ytApiLoading = false;
+    this.ytTitle = 'YouTube';
+    this.ytPendingLoad = null;
+
+    // Independent Ambience & SFX state
     this.ambientChannels = {};
     this.sfxCooldown = {};
-
-    // YouTube IFrame API state
-    this.ytPlayer = null;
-    this.ytApiLoading = false;
+    this._uiBound = false;
 
     this.bindAudioElementEvents();
     this.bindUI();
     this.loadManifest();
   }
 
+  /* ==================== Manifest & Startup (Zero Autoplay) ==================== */
   async loadManifest() {
     try {
       const res = await fetch(PLAYLIST_URL);
@@ -228,47 +257,156 @@ export class AudioEngine {
         }
       }
     } catch {
-      // Keep FALLBACK_MANIFEST mirror of playlist.json
+      // Keep embedded FALLBACK_MANIFEST mirror of playlist.json
     }
 
-    // Initialize crossfade ambient channels from manifest
+    // Create each crossfade ambient channel ONCE (prevent duplicate instances)
     for (const amb of this.ambienceCatalog) {
-      this.ambientChannels[amb.id] = new CrossfadeAmbientChannel(`./${amb.src}`);
+      if (!this.ambientChannels[amb.id]) {
+        this.ambientChannels[amb.id] = new CrossfadeAmbientChannel(`./${amb.src}`);
+      }
     }
 
-    // Prepare initial track source without autoplaying before user gesture
-    const current = this.getCurrentTrack();
+    // Prepare initial track metadata without autoplaying
+    const savedSource = store.get().audio.activeSource;
+    if (savedSource === 'youtube') {
+      this.activeSource = 'youtube';
+    } else {
+      // Local blob URLs cannot persist across reload; any legacy/invalid source defaults safely to originals
+      this.activeSource = 'originals';
+    }
+
+    const current = this.getCurrentOriginalTrack();
     if (current && !this.musicEl.src) {
       this.musicEl.src = `./${current.src}`;
     }
 
-    this.applyVolumes();
-    this.renderAll();
+    // Restore saved YouTube URL input WITHOUT auto-playing on refresh
+    const a = store.get().audio;
+    const ytInput = document.getElementById('youtube-url-input');
+    if (ytInput && a.youtubeUrl) ytInput.value = a.youtubeUrl;
 
-    // Restore saved Spotify embed if user had one saved
-    const savedSpotify = store.get().audio.spotifyUrl;
-    if (savedSpotify) {
-      const spInput = document.getElementById('spotify-url-input');
-      if (spInput) spInput.value = savedSpotify;
+    // Apply volume values WITHOUT starting playback (allowStart = false)
+    this.applyVolumes({ allowStart: false });
+    this.renderAll();
+  }
+
+  /* ==================== Centralized Audio Source Manager ==================== */
+  saveCurrentPosition(sourceName) {
+    let pos = 0;
+    if (sourceName === 'originals' || sourceName === 'local') {
+      pos = Number.isFinite(this.musicEl.currentTime) ? this.musicEl.currentTime : 0;
+    } else if (sourceName === 'youtube' && this.ytPlayer && typeof this.ytPlayer.getCurrentTime === 'function') {
+      try { pos = this.ytPlayer.getCurrentTime() || 0; } catch {}
+    }
+    store.update((s) => {
+      if (!s.audio.savedPositions) s.audio.savedPositions = {};
+      s.audio.savedPositions[sourceName] = Math.round(pos * 10) / 10;
+    }, 'audio-pos');
+  }
+
+  /**
+   * Pause (or safely unmount if uncontrollable) every music source OTHER than `keepSource`.
+   * Guarantees strictly ONE music source can play at any moment.
+   */
+  pauseAllOtherSources(keepSource) {
+    // 1 & 2. Pause HTMLAudioElement (Originals / Local)
+    if (keepSource !== 'originals' && keepSource !== 'local') {
+      if (!this.musicEl.paused) {
+        this.saveCurrentPosition(this.activeSource === 'local' ? 'local' : 'originals');
+        this.musicEl.pause();
+      }
+    }
+
+    // 3. Pause or release YouTube player & collapse floating mini-dock so it never overlaps UI
+    if (keepSource !== 'youtube' && this.ytPlayer) {
+      this.saveCurrentPosition('youtube');
+      try {
+        if (typeof this.ytPlayer.pauseVideo === 'function') {
+          this.ytPlayer.pauseVideo();
+        } else {
+          this.closeYouTube();
+        }
+      } catch {
+        this.closeYouTube();
+      }
+      document.getElementById('yt-mini-dock')?.classList.add('hidden');
     }
   }
 
+  /**
+   * Switch active source with race-condition token guard.
+   */
+  activateSource(nextSource) {
+    const token = ++this.switchToken;
+    const prevSource = this.activeSource;
+
+    if (prevSource && prevSource !== nextSource) {
+      this.saveCurrentPosition(prevSource);
+    }
+
+    this.pauseAllOtherSources(nextSource);
+    this.activeSource = nextSource;
+
+    store.update((s) => {
+      s.audio.activeSource = nextSource;
+    }, 'audio');
+
+    this.renderPlaybackState();
+    this.updateProgressUI();
+    return token;
+  }
+
+  /**
+   * Called when native Play button inside YouTube or Spotify embed is clicked by user!
+   */
+  onExternalSourceStarted(sourceName) {
+    const a = store.get().audio;
+    if (a.muted || a.musicEnabled === false) {
+      if (sourceName === 'youtube') {
+        try { this.ytPlayer?.pauseVideo?.(); } catch {}
+      }
+      showToast(a.muted ? 'Master Mute is active.' : 'Music channel is muted.', 'info');
+      return;
+    }
+
+    this.switchToken += 1;
+    this.pauseAllOtherSources(sourceName);
+    this.activeSource = sourceName;
+    this.isPlaying = true;
+    store.update((s) => {
+      s.audio.activeSource = sourceName;
+    }, 'audio');
+    this.renderAll();
+  }
+
+  /* ==================== Single HTMLAudioElement Listeners (Bound Once) ==================== */
   bindAudioElementEvents() {
     this.musicEl.addEventListener('loadedmetadata', () => {
       this.updateProgressUI();
     });
     this.musicEl.addEventListener('timeupdate', () => {
-      if (!this.isSeeking) this.updateProgressUI();
+      if (!this.isSeeking && (this.activeSource === 'originals' || this.activeSource === 'local')) {
+        this.updateProgressUI();
+      }
     });
     this.musicEl.addEventListener('play', () => {
-      this.isMusicPlaying = true;
+      if (this.activeSource !== 'originals' && this.activeSource !== 'local') {
+        this.musicEl.pause();
+        return;
+      }
+      this.pauseAllOtherSources(this.activeSource);
+      this.isPlaying = true;
       this.renderPlaybackState();
     });
     this.musicEl.addEventListener('pause', () => {
-      this.isMusicPlaying = false;
-      this.renderPlaybackState();
+      if (this.activeSource === 'originals' || this.activeSource === 'local') {
+        this.isPlaying = false;
+        this.renderPlaybackState();
+      }
     });
     this.musicEl.addEventListener('ended', () => {
+      if (this.activeSource !== 'originals' && this.activeSource !== 'local') return;
       if (store.get().audio.repeat) {
         this.musicEl.currentTime = 0;
         this.musicEl.play().catch(() => {});
@@ -277,67 +415,131 @@ export class AudioEngine {
       }
     });
     this.musicEl.addEventListener('error', () => {
-      this.isMusicPlaying = false;
-      this.renderPlaybackState();
-      showToast('Unable to load audio file.', 'error');
+      if (this.activeSource === 'originals' || this.activeSource === 'local') {
+        this.isPlaying = false;
+        this.renderPlaybackState();
+        showToast('Unable to load audio file.', 'error');
+      }
     });
   }
 
-  getEffectiveMaster() {
+  /* ==================== Independent Audio Channels & Master Volume ==================== */
+  getMasterMultiplier() {
     const a = store.get().audio;
-    return a.muted ? 0 : Math.max(0, Math.min(1, a.masterVolume ?? 0.75));
+    if (a.muted) return 0;
+    return Math.max(0, Math.min(1, a.masterVolume ?? 0.75));
   }
 
-  applyVolumes() {
+  getEffectiveMusicVolume() {
     const a = store.get().audio;
-    const master = this.getEffectiveMaster();
-    const musicVol = Math.max(0, Math.min(1, a.musicVolume ?? 0.7));
-    this.musicEl.volume = Math.max(0, Math.min(1, master * musicVol));
+    if (a.muted || a.musicEnabled === false) return 0;
+    const base = Math.max(0, Math.min(1, a.musicVolume ?? 0.7));
+    return base * this.getMasterMultiplier() * (this._duckFactor ?? 1);
+  }
 
+  getEffectiveAmbienceMaster() {
+    const a = store.get().audio;
+    if (a.muted || a.ambienceEnabled === false) return 0;
+    const base = Math.max(0, Math.min(1, a.ambienceVolume ?? 0.85));
+    return base * this.getMasterMultiplier();
+  }
+
+  getEffectiveSfxVolume() {
+    const a = store.get().audio;
+    if (a.muted || a.sfxEnabled === false) return 0;
+    const base = Math.max(0, Math.min(1, a.sfxVolume ?? 0.8));
+    return base * this.getMasterMultiplier();
+  }
+
+  /**
+   * Pause whichever main music source is currently playing WITHOUT resetting
+   * playback position and WITHOUT stopping user-selected Ambience.
+   */
+  pauseActiveMedia() {
+    if (this.activeSource === 'originals' || this.activeSource === 'local') {
+      if (!this.musicEl.paused) {
+        this.saveCurrentPosition(this.activeSource);
+        this.musicEl.pause();
+      }
+    } else if (this.activeSource === 'youtube' && this.ytPlayer) {
+      this.saveCurrentPosition('youtube');
+      try { this.ytPlayer.pauseVideo?.(); } catch {}
+    }
+    this.isPlaying = false;
+    this.renderPlaybackState();
+  }
+
+  /**
+   * Gently ducks active media volume while completion chime plays,
+   * then restores exact user volume without modifying saved preferences.
+   */
+  duckMediaTemporarily(durationMs = 2200) {
+    if (!this.isPlaying) return;
+    this._duckFactor = 0.32;
+    this.applyVolumes({ allowStart: false });
+    if (this._duckTimer) clearTimeout(this._duckTimer);
+    this._duckTimer = window.setTimeout(() => {
+      this._duckFactor = 1;
+      this.applyVolumes({ allowStart: false });
+      this._duckTimer = null;
+    }, durationMs);
+  }
+
+  applyVolumes({ allowStart = true } = {}) {
+    const a = store.get().audio;
+    const musicVol = this.getEffectiveMusicVolume();
+    const ambMaster = this.getEffectiveAmbienceMaster();
+
+    // 1. HTMLAudioElement Music volume
+    this.musicEl.volume = musicVol;
+
+    // 2. Independent Ambience Channels
     for (const amb of this.ambienceCatalog) {
       const ch = this.ambientChannels[amb.id];
+      if (!ch) continue;
       const chVol = a.ambience?.[amb.id] || 0;
-      if (ch && chVol > 0.005) {
-        ch.setVolume(chVol, master);
-      } else if (ch) {
+      if (chVol > 0.005 && ambMaster > 0.002) {
+        ch.setVolume(chVol, ambMaster, allowStart && this.userInteractedAmbience);
+      } else {
         ch.stop();
       }
     }
 
+    // 3. YouTube Volume / Mute
     if (this.ytPlayer && typeof this.ytPlayer.setVolume === 'function') {
       try {
-        if (a.muted) this.ytPlayer.mute();
-        else {
+        if (musicVol <= 0.002) {
+          this.ytPlayer.mute();
+        } else {
           this.ytPlayer.unMute();
-          this.ytPlayer.setVolume(Math.round(master * 100));
+          this.ytPlayer.setVolume(Math.round(musicVol * 100));
         }
-      } catch {
-        // YT player not ready
-      }
+      } catch {}
     }
   }
 
-  /* ==================== Event-Driven Sound Effects (Real MP3) ==================== */
+  /* ==================== Event-Driven Sound Effects (Strict Allowlist) ==================== */
   playSfx(sfxId) {
-    const a = store.get().audio;
-    const master = this.getEffectiveMaster();
-    if (master <= 0.005) return;
+    if (!VALID_SFX_EVENTS.has(sfxId)) return;
+    const sfxVol = this.getEffectiveSfxVolume();
+    if (sfxVol <= 0.002) return;
 
-    // Gentle per-SFX cooldown so repeated rapid taps never distort
     const now = Date.now();
-    if (this.sfxCooldown[sfxId] && now - this.sfxCooldown[sfxId] < 600) return;
+    if (this.sfxCooldown[sfxId] && now - this.sfxCooldown[sfxId] < 700) return;
     this.sfxCooldown[sfxId] = now;
 
     const entry = this.sfxCatalog.find((s) => s.id === sfxId);
     if (!entry) return;
 
+    if (sfxId === 'session-complete' || sfxId === 'mission-complete') {
+      this.duckMediaTemporarily(sfxId === 'mission-complete' ? 3200 : 2200);
+    }
+
     try {
       const sfx = new Audio(`./${entry.src}`);
-      sfx.volume = Math.min(1, master * 0.85);
+      sfx.volume = Math.min(1, sfxVol);
       sfx.play().catch(() => {});
-    } catch {
-      // Ignore autoplay restriction before user gesture
-    }
+    } catch {}
   }
 
   playChime() {
@@ -345,18 +547,33 @@ export class AudioEngine {
   }
 
   /* ==================== Music Playback Controls ==================== */
-  getCurrentTrack() {
-    if (this.sourceMode === 'local' && this.localTracks[this.localIndex]) {
-      return this.localTracks[this.localIndex];
-    }
+  getCurrentOriginalTrack() {
     const id = store.get().audio.currentTrackId;
     return this.tracks.find((t) => t.id === id) || this.tracks[0];
+  }
+
+  getActiveTrackDisplay() {
+    if (this.activeSource === 'local' && this.localTracks[this.localIndex]) {
+      return this.localTracks[this.localIndex];
+    }
+    if (this.activeSource === 'youtube') {
+      return {
+        id: 'youtube',
+        title: this.ytTitle || 'YouTube Player',
+        artist: 'YouTube',
+        genre: 'External Stream',
+        cover: './assets/audio/covers/between-the-stars.webp',
+        durationSeconds: 0,
+      };
+    }
+    return this.getCurrentOriginalTrack();
   }
 
   selectOriginalTrack(trackId, autoplay = true) {
     const track = this.tracks.find((t) => t.id === trackId);
     if (!track) return;
-    this.sourceMode = 'originals';
+
+    const token = this.activateSource('originals');
     store.update((s) => {
       s.audio.currentTrackId = track.id;
     }, 'audio');
@@ -366,9 +583,15 @@ export class AudioEngine {
       this.musicEl.src = `./${track.src}`;
       this.musicEl.currentTime = 0;
     }
-    this.applyVolumes();
+    this.applyVolumes({ allowStart: false });
+
     if (autoplay) {
-      this.musicEl.play().catch(() => {
+      if (store.get().audio.muted || store.get().audio.musicEnabled === false) {
+        showToast('Unmute audio to hear playback.', 'info');
+      }
+      this.musicEl.play().then(() => {
+        if (token !== this.switchToken) this.musicEl.pause();
+      }).catch(() => {
         showToast('Press Play to start audio.', 'info');
       });
     }
@@ -376,31 +599,80 @@ export class AudioEngine {
   }
 
   toggleMusic() {
-    if (this.isMusicPlaying) {
+    const a = store.get().audio;
+
+    // Control currently active external source directly when selected
+    if (this.activeSource === 'youtube') {
+      if (!this.ytPlayer) {
+        showToast('Load a YouTube link in the Music Library first.', 'info');
+        return;
+      }
+      if (this.isPlaying) {
+        try { this.ytPlayer.pauseVideo(); } catch {}
+      } else {
+        if (a.muted || a.musicEnabled === false) {
+          showToast('Unmute audio to play YouTube.', 'info');
+          return;
+        }
+        this.activateSource('youtube');
+        try { this.ytPlayer.playVideo(); } catch {}
+      }
+      return;
+    }
+
+    // Originals or Local HTMLAudioElement
+    if (this.isPlaying) {
+      this.saveCurrentPosition(this.activeSource);
       this.musicEl.pause();
     } else {
-      const current = this.getCurrentTrack();
-      if (!current) return;
-      if (!this.musicEl.src) {
-        this.musicEl.src = this.sourceMode === 'local' ? current.src : `./${current.src}`;
+      const targetSource = this.activeSource === 'local' && this.localTracks[this.localIndex]
+        ? 'local'
+        : 'originals';
+      const token = this.activateSource(targetSource);
+      const track = targetSource === 'local'
+        ? this.localTracks[this.localIndex]
+        : this.getCurrentOriginalTrack();
+      if (!track) return;
+
+      const wantedSrc = targetSource === 'local'
+        ? track.src
+        : new URL(`./${track.src}`, window.location.href).href;
+
+      if (this.musicEl.src !== wantedSrc) {
+        this.musicEl.src = targetSource === 'local' ? track.src : `./${track.src}`;
+        const savedPos = store.get().audio.savedPositions?.[targetSource] || 0;
+        if (savedPos > 0) {
+          try { this.musicEl.currentTime = savedPos; } catch {}
+        }
       }
-      this.applyVolumes();
-      this.musicEl.play().catch(() => {
+      this.applyVolumes({ allowStart: false });
+      this.musicEl.play().then(() => {
+        if (token !== this.switchToken) this.musicEl.pause();
+      }).catch(() => {
         showToast('Unable to start playback.', 'error');
       });
     }
   }
 
-  nextTrack(forcePlay = this.isMusicPlaying) {
+  nextTrack(forcePlay = this.isPlaying) {
     const a = store.get().audio;
-    if (this.sourceMode === 'local' && this.localTracks.length > 0) {
+    if (this.activeSource === 'youtube' && this.ytPlayer?.nextVideo) {
+      try { this.ytPlayer.nextVideo(); } catch {}
+      return;
+    }
+    if (this.activeSource === 'local' && this.localTracks.length > 0) {
+      const token = this.activateSource('local');
       this.localIndex = a.shuffle
         ? Math.floor(Math.random() * this.localTracks.length)
         : (this.localIndex + 1) % this.localTracks.length;
       const t = this.localTracks[this.localIndex];
       this.musicEl.src = t.src;
-      this.applyVolumes();
-      if (forcePlay) this.musicEl.play().catch(() => {});
+      this.applyVolumes({ allowStart: false });
+      if (forcePlay) {
+        this.musicEl.play().then(() => {
+          if (token !== this.switchToken) this.musicEl.pause();
+        }).catch(() => {});
+      }
       this.renderAll();
       return;
     }
@@ -416,18 +688,25 @@ export class AudioEngine {
   }
 
   prevTrack() {
-    // If more than 3 seconds into track, restart current track first
-    if (this.musicEl.currentTime > 3) {
+    if (this.activeSource === 'youtube' && this.ytPlayer?.previousVideo) {
+      try { this.ytPlayer.previousVideo(); } catch {}
+      return;
+    }
+    if ((this.activeSource === 'originals' || this.activeSource === 'local') && this.musicEl.currentTime > 3) {
       this.musicEl.currentTime = 0;
       this.updateProgressUI();
       return;
     }
-    if (this.sourceMode === 'local' && this.localTracks.length > 0) {
+    if (this.activeSource === 'local' && this.localTracks.length > 0) {
+      const token = this.activateSource('local');
       this.localIndex = (this.localIndex - 1 + this.localTracks.length) % this.localTracks.length;
-      const t = this.localTracks[this.localIndex];
-      this.musicEl.src = t.src;
-      this.applyVolumes();
-      if (this.isMusicPlaying) this.musicEl.play().catch(() => {});
+      this.musicEl.src = this.localTracks[this.localIndex].src;
+      this.applyVolumes({ allowStart: false });
+      if (this.isPlaying) {
+        this.musicEl.play().then(() => {
+          if (token !== this.switchToken) this.musicEl.pause();
+        }).catch(() => {});
+      }
       this.renderAll();
       return;
     }
@@ -435,21 +714,22 @@ export class AudioEngine {
     const a = store.get().audio;
     const curIdx = Math.max(0, this.tracks.findIndex((t) => t.id === a.currentTrackId));
     const prevIdx = (curIdx - 1 + this.tracks.length) % this.tracks.length;
-    this.selectOriginalTrack(this.tracks[prevIdx].id, this.isMusicPlaying);
+    this.selectOriginalTrack(this.tracks[prevIdx].id, this.isPlaying);
   }
 
   seekToFraction(frac) {
+    if (this.activeSource !== 'originals' && this.activeSource !== 'local') return;
     const dur = Number.isFinite(this.musicEl.duration) && this.musicEl.duration > 0
       ? this.musicEl.duration
-      : this.getCurrentTrack()?.durationSeconds || 0;
+      : this.getActiveTrackDisplay()?.durationSeconds || 0;
     if (dur <= 0) return;
     this.musicEl.currentTime = Math.max(0, Math.min(dur, frac * dur));
     this.updateProgressUI();
   }
 
   toggleFavorite(trackId = null) {
-    const id = trackId || this.getCurrentTrack()?.id;
-    if (!id || this.sourceMode === 'local') return;
+    const id = trackId || this.getCurrentOriginalTrack()?.id;
+    if (!id) return;
     let added = false;
     store.update((s) => {
       if (!Array.isArray(s.audio.favorites)) s.audio.favorites = [];
@@ -465,32 +745,46 @@ export class AudioEngine {
     this.renderAll();
   }
 
-  /* ==================== Ambient Mixer ==================== */
+  /* ==================== Independent Ambient Mixer ==================== */
   setAmbienceLevel(id, value01) {
+    this.userInteractedAmbience = true;
     const clean = Math.max(0, Math.min(1, value01));
     store.update((s) => {
       if (!s.audio.ambience) s.audio.ambience = {};
       s.audio.ambience[id] = clean;
+      if (clean > 0 && s.audio.ambienceEnabled === false) {
+        s.audio.ambienceEnabled = true;
+      }
     }, 'audio');
 
     const ch = this.ambientChannels[id];
+    const ambMaster = this.getEffectiveAmbienceMaster();
     if (ch) {
-      if (clean <= 0.005) ch.stop();
-      else ch.setVolume(clean, this.getEffectiveMaster());
+      if (clean <= 0.005 || ambMaster <= 0.002) ch.stop();
+      else ch.setVolume(clean, ambMaster, true);
     }
     this.updateActiveAmbienceCount();
+    this.renderChannelControls();
   }
 
   clearAllAmbience() {
     for (const amb of this.ambienceCatalog) {
-      this.setAmbienceLevel(amb.id, 0);
+      store.update((s) => {
+        if (!s.audio.ambience) s.audio.ambience = {};
+        s.audio.ambience[amb.id] = 0;
+      }, 'audio');
+      this.ambientChannels[amb.id]?.stop();
     }
     this.renderMixer();
+    this.updateActiveAmbienceCount();
   }
 
   updateActiveAmbienceCount() {
-    const amb = store.get().audio.ambience || {};
-    const count = this.ambienceCatalog.filter((c) => (amb[c.id] || 0) > 0.005).length;
+    const a = store.get().audio;
+    const amb = a.ambience || {};
+    const count = a.ambienceEnabled === false || a.muted
+      ? 0
+      : this.ambienceCatalog.filter((c) => (amb[c.id] || 0) > 0.005).length;
     const badge = document.getElementById('mixer-active-count');
     if (badge) badge.textContent = count > 0 ? `(${count})` : '';
   }
@@ -513,12 +807,16 @@ export class AudioEngine {
         durationSeconds: 0,
       });
     });
-    this.sourceMode = 'local';
+
+    const token = this.activateSource('local');
     this.localIndex = this.localTracks.length - files.length;
     const track = this.localTracks[this.localIndex];
     this.musicEl.src = track.src;
-    this.applyVolumes();
-    this.musicEl.play().catch(() => {});
+    this.musicEl.currentTime = 0;
+    this.applyVolumes({ allowStart: false });
+    this.musicEl.play().then(() => {
+      if (token !== this.switchToken) this.musicEl.pause();
+    }).catch(() => {});
     this.renderAll();
     showToast(`Imported ${files.length} local audio file(s).`);
   }
@@ -531,6 +829,9 @@ export class AudioEngine {
       let videoId = url.searchParams.get('v');
       if (!videoId && url.hostname.includes('youtu.be')) {
         videoId = url.pathname.replace('/', '').trim();
+      }
+      if (!videoId && url.pathname.startsWith('/embed/')) {
+        videoId = url.pathname.split('/embed/')[1]?.split('/')[0];
       }
       if (!videoId && !listId) return null;
       return { videoId, listId };
@@ -553,16 +854,24 @@ export class AudioEngine {
       return;
     }
 
+    const token = this.activateSource('youtube');
+    store.update((s) => { s.audio.youtubeUrl = urlStr; }, 'audio');
+
     const initPlayer = () => {
+      if (token !== this.switchToken) return;
       const miniDock = document.getElementById('yt-mini-dock');
       const host = document.getElementById('yt-player-host');
       const slot = document.getElementById('youtube-embed-slot');
       if (miniDock) miniDock.classList.remove('hidden');
       if (slot) {
-        slot.innerHTML = `<span class="setting-desc">Official YouTube player is visible in the bottom-right mini dock so playback continues across menus.</span>`;
+        slot.innerHTML = `<span class="setting-desc">Official YouTube player is active in the bottom-right mini dock. Other music sources are paused automatically.</span>`;
       }
-      if (this.ytPlayer && typeof this.ytPlayer.destroy === 'function') this.ytPlayer.destroy();
-      host.innerHTML = '<div id="yt-iframe-target"></div>';
+
+      if (this.ytPlayer && typeof this.ytPlayer.destroy === 'function') {
+        try { this.ytPlayer.destroy(); } catch {}
+        this.ytPlayer = null;
+      }
+      if (host) host.innerHTML = '<div id="yt-iframe-target"></div>';
 
       const playerVars = { rel: 0, modestbranding: 1, origin: window.location.origin };
       if (parsed.listId) {
@@ -577,15 +886,63 @@ export class AudioEngine {
         playerVars,
         events: {
           onReady: (e) => {
-            this.applyVolumes();
+            if (token !== this.switchToken) {
+              try { e.target.pauseVideo(); } catch {}
+              return;
+            }
+            this.ytReady = true;
+            this.applyVolumes({ allowStart: false });
+            try {
+              const data = e.target.getVideoData?.();
+              if (data?.title) this.ytTitle = data.title;
+            } catch {}
             if (statusEl) statusEl.textContent = 'YouTube player ready.';
-            try { e.target.playVideo(); } catch {}
+            const musicVol = this.getEffectiveMusicVolume();
+            if (musicVol > 0.002) {
+              try { e.target.playVideo(); } catch {}
+            }
+            this.renderPlaybackState();
+          },
+          onStateChange: (e) => {
+            const YTState = window.YT?.PlayerState;
+            if (!YTState) return;
+            if (e.data === YTState.PLAYING) {
+              try {
+                const data = e.target.getVideoData?.();
+                if (data?.title) this.ytTitle = data.title;
+              } catch {}
+              if (statusEl) statusEl.textContent = `Playing: ${this.ytTitle}`;
+              this.onExternalSourceStarted('youtube');
+            } else if (e.data === YTState.BUFFERING) {
+              if (statusEl) statusEl.textContent = 'Buffering YouTube video...';
+            } else if (e.data === YTState.PAUSED) {
+              if (this.activeSource === 'youtube') {
+                this.isPlaying = false;
+                if (statusEl) statusEl.textContent = 'YouTube paused.';
+                this.renderPlaybackState();
+              }
+            } else if (e.data === YTState.ENDED) {
+              if (this.activeSource === 'youtube') {
+                this.isPlaying = false;
+                if (statusEl) statusEl.textContent = 'YouTube video ended.';
+                this.renderPlaybackState();
+              }
+            }
           },
           onError: (e) => {
-            const msg = e.data === 101 || e.data === 150
-              ? 'This video owner disabled embedding.'
-              : 'Unable to load this YouTube video.';
+            const errMap = {
+              2: 'Invalid YouTube video ID. Check the link and try again.',
+              5: 'YouTube HTML5 player error occurred.',
+              100: 'This YouTube video is unavailable or private.',
+              101: 'This video owner disabled embedding.',
+              150: 'This video owner disabled embedding.',
+            };
+            const msg = errMap[e.data] || 'Unable to load this YouTube video.';
             if (statusEl) statusEl.textContent = msg;
+            if (this.activeSource === 'youtube') {
+              this.isPlaying = false;
+              this.renderPlaybackState();
+            }
             showToast(msg, 'error');
           },
         },
@@ -596,9 +953,15 @@ export class AudioEngine {
       initPlayer();
       return;
     }
+
+    this.ytPendingLoad = initPlayer;
     if (!this.ytApiLoading) {
       this.ytApiLoading = true;
-      window.onYouTubeIframeAPIReady = () => initPlayer();
+      window.onYouTubeIframeAPIReady = () => {
+        this.ytApiLoading = false;
+        this.ytPendingLoad?.();
+        this.ytPendingLoad = null;
+      };
       const tag = document.createElement('script');
       tag.src = 'https://www.youtube.com/iframe_api';
       tag.onerror = () => {
@@ -611,51 +974,22 @@ export class AudioEngine {
 
   closeYouTube() {
     if (this.ytPlayer && typeof this.ytPlayer.destroy === 'function') {
-      this.ytPlayer.destroy();
-      this.ytPlayer = null;
+      try { this.ytPlayer.destroy(); } catch {}
     }
+    this.ytPlayer = null;
+    this.ytReady = false;
     document.getElementById('yt-mini-dock')?.classList.add('hidden');
-  }
-
-  /* ==================== Official Spotify Embed Integration ==================== */
-  parseSpotifyEmbedUrl(urlStr) {
-    try {
-      const url = new URL(urlStr);
-      if (!url.hostname.includes('spotify.com')) return null;
-      const match = url.pathname.match(/\/(track|playlist|album|episode)\/([a-zA-Z0-9]+)/);
-      if (!match) return null;
-      return `https://open.spotify.com/embed/${match[1]}/${match[2]}?utm_source=generator&theme=0`;
-    } catch {
-      return null;
+    if (this.activeSource === 'youtube') {
+      this.isPlaying = false;
+      this.renderPlaybackState();
     }
   }
 
-  loadSpotify(urlStr) {
-    const statusEl = document.getElementById('spotify-status-msg');
-    const slot = document.getElementById('spotify-embed-slot');
-    if (navigator.onLine === false) {
-      if (statusEl) statusEl.textContent = 'You are offline. Reconnect to load Spotify Embed.';
-      showToast('Spotify Embed requires an internet connection.', 'error');
-      return;
-    }
-    const embedUrl = this.parseSpotifyEmbedUrl(urlStr);
-    if (!embedUrl) {
-      if (statusEl) statusEl.textContent = 'Invalid Spotify URL. Paste an open.spotify.com track, album, or playlist link.';
-      showToast('Invalid Spotify URL.', 'error');
-      return;
-    }
-    store.update((s) => {
-      s.audio.spotifyUrl = urlStr;
-    }, 'audio');
-
-    if (slot) {
-      slot.innerHTML = `<iframe style="border-radius:12px; border:0; width:100%; height:152px;" src="${embedUrl}" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy" title="Spotify Official Player"></iframe>`;
-    }
-    if (statusEl) statusEl.textContent = 'Official Spotify Embed loaded. Playback is managed directly by Spotify.';
-  }
-
-  /* ==================== UI Binding & Rendering ==================== */
+  /* ==================== UI Binding (Bound Once) ==================== */
   bindUI() {
+    if (this._uiBound) return;
+    this._uiBound = true;
+
     document.getElementById('dock-music-toggle')?.addEventListener('click', () => this.toggleMusic());
     document.getElementById('dock-next')?.addEventListener('click', () => this.nextTrack());
     document.getElementById('dock-prev')?.addEventListener('click', () => this.prevTrack());
@@ -666,50 +1000,86 @@ export class AudioEngine {
     document.getElementById('exp-prev')?.addEventListener('click', () => this.prevTrack());
     document.getElementById('exp-fav-btn')?.addEventListener('click', () => this.toggleFavorite());
 
-    // Seek bars (dock & expanded)
     const bindSeek = (id) => {
       const el = document.getElementById(id);
       if (!el) return;
       el.addEventListener('pointerdown', () => { this.isSeeking = true; });
       el.addEventListener('pointerup', () => { this.isSeeking = false; });
-      el.addEventListener('input', () => {
-        this.seekToFraction(Number(el.value) / 1000);
-      });
+      el.addEventListener('input', () => this.seekToFraction(Number(el.value) / 1000));
     };
     bindSeek('dock-seek-slider');
     bindSeek('exp-seek-slider');
 
-    const masterSlider = document.getElementById('master-volume-slider');
-    if (masterSlider) {
-      masterSlider.value = Math.round((store.get().audio.masterVolume ?? 0.75) * 100);
-      masterSlider.addEventListener('input', () => {
-        store.update((s) => {
-          s.audio.masterVolume = Number(masterSlider.value) / 100;
-          if (s.audio.masterVolume > 0 && s.audio.muted) s.audio.muted = false;
-        }, 'audio');
-        this.applyVolumes();
-        this.renderMuteBtn();
-      });
-    }
-
-    document.getElementById('btn-master-mute')?.addEventListener('click', () => {
+    // Master Mute (dock + audio settings popover)
+    const toggleMasterMute = () => {
       store.update((s) => {
         s.audio.muted = !s.audio.muted;
       }, 'audio');
-      this.applyVolumes();
-      this.renderMuteBtn();
-    });
+      this.applyVolumes({ allowStart: false });
+      this.renderChannelControls();
+      this.updateActiveAmbienceCount();
+    };
+    document.getElementById('btn-master-mute')?.addEventListener('click', toggleMasterMute);
+    document.getElementById('toggle-master-mute')?.addEventListener('click', toggleMasterMute);
 
-    const musicSlider = document.getElementById('music-volume-slider');
-    if (musicSlider) {
-      musicSlider.value = Math.round((store.get().audio.musicVolume ?? 0.7) * 100);
-      musicSlider.addEventListener('input', () => {
+    // Master Volume sliders (dock + audio channels popover) — preserves all channel values on mute/unmute!
+    const bindMasterSlider = (id) => {
+      const el = document.getElementById(id);
+      el?.addEventListener('input', () => {
+        const val = Number(el.value) / 100;
         store.update((s) => {
-          s.audio.musicVolume = Number(musicSlider.value) / 100;
+          s.audio.masterVolume = val;
+          if (val > 0 && s.audio.muted) s.audio.muted = false;
         }, 'audio');
-        this.applyVolumes();
+        this.applyVolumes({ allowStart: false });
+        this.renderChannelControls();
+        this.updateActiveAmbienceCount();
       });
-    }
+    };
+    bindMasterSlider('master-volume-slider');
+    bindMasterSlider('ch-master-volume');
+
+    // Independent Channel Sliders & Toggles (Music, Ambience, SFX)
+    const bindChannelSlider = (sliderId, volKey, enabledKey, allowStartAmb = false) => {
+      const el = document.getElementById(sliderId);
+      el?.addEventListener('input', () => {
+        if (allowStartAmb) this.userInteractedAmbience = true;
+        const val = Number(el.value) / 100;
+        store.update((s) => {
+          s.audio[volKey] = val;
+          if (val > 0) {
+            s.audio[enabledKey] = true;
+            if (s.audio.muted) s.audio.muted = false;
+          }
+        }, 'audio');
+        this.applyVolumes({ allowStart: allowStartAmb });
+        this.renderChannelControls();
+        this.updateActiveAmbienceCount();
+      });
+    };
+
+    const bindChannelToggle = (btnId, enabledKey, allowStartAmb = false) => {
+      const btn = document.getElementById(btnId);
+      btn?.addEventListener('click', () => {
+        if (allowStartAmb) this.userInteractedAmbience = true;
+        store.update((s) => {
+          s.audio[enabledKey] = !(s.audio[enabledKey] !== false);
+        }, 'audio');
+        this.applyVolumes({ allowStart: allowStartAmb });
+        this.renderChannelControls();
+        this.updateActiveAmbienceCount();
+      });
+    };
+
+    bindChannelSlider('music-volume-slider', 'musicVolume', 'musicEnabled', false);
+    bindChannelSlider('ch-music-volume', 'musicVolume', 'musicEnabled', false);
+    bindChannelToggle('toggle-ch-music', 'musicEnabled', false);
+
+    bindChannelSlider('ch-ambience-volume', 'ambienceVolume', 'ambienceEnabled', true);
+    bindChannelToggle('toggle-ch-ambience', 'ambienceEnabled', true);
+
+    bindChannelSlider('ch-sfx-volume', 'sfxVolume', 'sfxEnabled', false);
+    bindChannelToggle('toggle-ch-sfx', 'sfxEnabled', false);
 
     document.getElementById('btn-music-shuffle')?.addEventListener('click', () => {
       store.update((s) => { s.audio.shuffle = !s.audio.shuffle; }, 'audio');
@@ -723,7 +1093,7 @@ export class AudioEngine {
 
     document.getElementById('btn-mixer-clear')?.addEventListener('click', () => this.clearAllAmbience());
 
-    // 5 Library Tabs: Originals, Favorites, Local, YouTube, Spotify
+    // 4 Library Tabs: Originals, Favorites, Local, YouTube
     document.querySelectorAll('[data-music-tab]').forEach((tab) => {
       tab.addEventListener('click', () => {
         const key = tab.dataset.musicTab;
@@ -732,7 +1102,7 @@ export class AudioEngine {
           t.classList.toggle('active', active);
           t.setAttribute('aria-selected', String(active));
         });
-        ['originals', 'favorites', 'local', 'youtube', 'spotify'].forEach((pane) => {
+        ['originals', 'favorites', 'local', 'youtube'].forEach((pane) => {
           document.getElementById(`music-tab-${pane}`)?.classList.toggle('hidden', key !== pane);
         });
       });
@@ -751,18 +1121,13 @@ export class AudioEngine {
       if (input?.value.trim()) this.loadYouTube(input.value.trim());
     });
     document.getElementById('btn-yt-close')?.addEventListener('click', () => this.closeYouTube());
-
-    document.getElementById('spotify-form')?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const input = document.getElementById('spotify-url-input');
-      if (input?.value.trim()) this.loadSpotify(input.value.trim());
-    });
   }
 
+  /* ==================== Rendering ==================== */
   renderAll() {
     this.renderPlaybackState();
     this.updateProgressUI();
-    this.renderMuteBtn();
+    this.renderChannelControls();
     this.renderMusicControls();
     this.renderOriginalsList();
     this.renderFavoritesList();
@@ -772,56 +1137,68 @@ export class AudioEngine {
   }
 
   renderPlaybackState() {
-    const track = this.getCurrentTrack();
+    const track = this.getActiveTrackDisplay();
     const favs = store.get().audio.favorites || [];
-    const isFav = track && favs.includes(track.id);
+    const isFav = this.activeSource === 'originals' && track && favs.includes(track.id);
     const coverSrc = track?.cover
       ? (track.cover.startsWith('http') || track.cover.startsWith('blob:') || track.cover.startsWith('./') ? track.cover : `./${track.cover}`)
       : './assets/audio/covers/under-the-aurora.webp';
+    const sourceBadge = SOURCE_LABELS[this.activeSource] || 'Originals';
 
-    // Dock
+    const playSvg = this.isPlaying
+      ? '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>'
+      : '<path d="M8 5.14v14l11-7-11-7Z"/>';
+
     const dockCover = document.getElementById('dock-cover-img');
     const titleEl = document.getElementById('dock-track-title');
     const subEl = document.getElementById('dock-track-sub');
+    const sourceEl = document.getElementById('dock-source-badge');
     const dockIcon = document.getElementById('dock-play-icon');
     const dockFav = document.getElementById('dock-fav-btn');
 
     if (dockCover) dockCover.src = coverSrc;
     if (titleEl) titleEl.textContent = track?.title || 'Under the Aurora';
-    if (subEl) subEl.textContent = `${track?.artist || 'Noctelle Originals'} · ${track?.genre || 'Lo-fi'}`;
-
-    const playSvg = this.isMusicPlaying
-      ? '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>'
-      : '<path d="M8 5.14v14l11-7-11-7Z"/>';
+    if (subEl) subEl.textContent = `${track?.artist || 'Noctelle Originals'}`;
+    if (sourceEl) sourceEl.textContent = sourceBadge;
     if (dockIcon) dockIcon.innerHTML = playSvg;
     if (dockFav) {
       dockFav.classList.toggle('is-favorited', Boolean(isFav));
+      dockFav.classList.toggle('hidden', this.activeSource !== 'originals');
       dockFav.setAttribute('aria-pressed', String(Boolean(isFav)));
     }
 
-    // Expanded Hero Player
     const expCover = document.getElementById('exp-cover-img');
     const expTitle = document.getElementById('exp-track-title');
     const expSub = document.getElementById('exp-track-sub');
+    const expSource = document.getElementById('exp-source-badge');
     const expIcon = document.getElementById('exp-play-icon');
     const expFav = document.getElementById('exp-fav-btn');
 
     if (expCover) expCover.src = coverSrc;
     if (expTitle) expTitle.textContent = track?.title || 'Under the Aurora';
     if (expSub) expSub.textContent = `${track?.artist || 'Noctelle Originals'} · ${track?.genre || 'Lo-fi'}`;
+    if (expSource) expSource.textContent = `Active Source: ${sourceBadge}`;
     if (expIcon) expIcon.innerHTML = playSvg;
     if (expFav) {
       expFav.classList.toggle('is-favorited', Boolean(isFav));
+      expFav.classList.toggle('hidden', this.activeSource !== 'originals');
       expFav.setAttribute('aria-pressed', String(Boolean(isFav)));
     }
   }
 
   updateProgressUI() {
-    const track = this.getCurrentTrack();
-    const dur = Number.isFinite(this.musicEl.duration) && this.musicEl.duration > 0
-      ? this.musicEl.duration
-      : track?.durationSeconds || 0;
-    const cur = this.musicEl.currentTime || 0;
+    const isExternal = this.activeSource === 'youtube';
+    let cur = 0;
+    let dur = 0;
+
+    if (!isExternal) {
+      const track = this.getActiveTrackDisplay();
+      dur = Number.isFinite(this.musicEl.duration) && this.musicEl.duration > 0
+        ? this.musicEl.duration
+        : track?.durationSeconds || 0;
+      cur = this.musicEl.currentTime || 0;
+    }
+
     const permille = dur > 0 ? Math.min(1000, Math.round((cur / dur) * 1000)) : 0;
 
     const dockSeek = document.getElementById('dock-seek-slider');
@@ -830,17 +1207,58 @@ export class AudioEngine {
     const durEl = document.getElementById('exp-time-duration');
     const dockTimeEl = document.getElementById('dock-time-label');
 
-    if (dockSeek) dockSeek.value = String(permille);
-    if (expSeek) expSeek.value = String(permille);
-    if (curEl) curEl.textContent = formatTrackTime(cur);
-    if (durEl) durEl.textContent = formatTrackTime(dur);
-    if (dockTimeEl) dockTimeEl.textContent = `${formatTrackTime(cur)} / ${formatTrackTime(dur)}`;
+    if (dockSeek) {
+      dockSeek.value = String(permille);
+      dockSeek.disabled = isExternal;
+    }
+    if (expSeek) {
+      expSeek.value = String(permille);
+      expSeek.disabled = isExternal;
+    }
+    if (curEl) curEl.textContent = isExternal && dur === 0 ? 'Live' : formatTrackTime(cur);
+    if (durEl) durEl.textContent = isExternal && dur === 0 ? SOURCE_LABELS[this.activeSource] : formatTrackTime(dur);
+    if (dockTimeEl) {
+      dockTimeEl.textContent = isExternal && dur === 0
+        ? SOURCE_LABELS[this.activeSource]
+        : `${formatTrackTime(cur)} / ${formatTrackTime(dur)}`;
+    }
   }
 
-  renderMuteBtn() {
-    const muted = store.get().audio.muted;
-    const btn = document.getElementById('btn-master-mute');
-    if (btn) btn.setAttribute('aria-pressed', String(muted));
+  renderChannelControls() {
+    const a = store.get().audio;
+    const muted = Boolean(a.muted);
+    const masterPct = Math.round((a.masterVolume ?? 0.75) * 100);
+    const musicPct = Math.round((a.musicVolume ?? 0.7) * 100);
+    const ambPct = Math.round((a.ambienceVolume ?? 0.85) * 100);
+    const sfxPct = Math.round((a.sfxVolume ?? 0.8) * 100);
+
+    const setSlider = (id, val) => { const el = document.getElementById(id); if (el) el.value = String(val); };
+    const setText = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+    const setSwitch = (id, checked) => { document.getElementById(id)?.setAttribute('aria-checked', String(Boolean(checked))); };
+
+    // Always preserve exact saved slider values even when Master Mute is ON!
+    setSlider('master-volume-slider', masterPct);
+    setSlider('ch-master-volume', masterPct);
+    setSlider('music-volume-slider', musicPct);
+    setSlider('ch-music-volume', musicPct);
+    setSlider('ch-ambience-volume', ambPct);
+    setSlider('ch-sfx-volume', sfxPct);
+
+    setText('ch-master-val', `${masterPct}%`);
+    setText('ch-music-val', `${musicPct}%`);
+    setText('ch-ambience-val', `${ambPct}%`);
+    setText('ch-sfx-val', `${sfxPct}%`);
+
+    setSwitch('toggle-ch-music', a.musicEnabled !== false);
+    setSwitch('toggle-ch-ambience', a.ambienceEnabled !== false);
+    setSwitch('toggle-ch-sfx', a.sfxEnabled !== false);
+    setSwitch('toggle-master-mute', muted);
+
+    const muteBtn = document.getElementById('btn-master-mute');
+    if (muteBtn) {
+      muteBtn.setAttribute('aria-pressed', String(muted));
+      muteBtn.classList.toggle('is-muted', muted);
+    }
   }
 
   renderMusicControls() {
@@ -863,12 +1281,12 @@ export class AudioEngine {
       containerEl.innerHTML = `<div class="empty-state">${emptyMsg}</div>`;
       return;
     }
-    const current = this.getCurrentTrack();
+    const current = this.getCurrentOriginalTrack();
     const favs = store.get().audio.favorites || [];
 
     containerEl.innerHTML = list
       .map((t) => {
-        const active = this.sourceMode === 'originals' && t.id === current?.id;
+        const active = this.activeSource === 'originals' && t.id === current?.id;
         const isFav = favs.includes(t.id);
         return `
           <div class="track-row ${active ? 'active' : ''}">
@@ -927,9 +1345,9 @@ export class AudioEngine {
     list.innerHTML = this.localTracks
       .map(
         (t, i) => `
-        <button class="track-row ${this.sourceMode === 'local' && i === this.localIndex ? 'active' : ''}" data-local-idx="${i}">
+        <button class="track-row ${this.activeSource === 'local' && i === this.localIndex ? 'active' : ''}" data-local-idx="${i}">
           <span style="font-size:13px; font-weight:500;">${escapeHTML(t.title)}</span>
-          <span class="setting-desc">${this.sourceMode === 'local' && i === this.localIndex && this.isMusicPlaying ? 'Playing' : 'Play'}</span>
+          <span class="setting-desc">${this.activeSource === 'local' && i === this.localIndex && this.isPlaying ? 'Playing' : 'Play'}</span>
         </button>
       `
       )
@@ -937,11 +1355,13 @@ export class AudioEngine {
 
     list.querySelectorAll('[data-local-idx]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        this.sourceMode = 'local';
+        const token = this.activateSource('local');
         this.localIndex = Number(btn.dataset.localIdx);
         this.musicEl.src = this.localTracks[this.localIndex].src;
-        this.applyVolumes();
-        this.musicEl.play().catch(() => {});
+        this.applyVolumes({ allowStart: false });
+        this.musicEl.play().then(() => {
+          if (token !== this.switchToken) this.musicEl.pause();
+        }).catch(() => {});
         this.renderAll();
       });
     });

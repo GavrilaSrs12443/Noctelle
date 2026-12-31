@@ -4,18 +4,14 @@
    ========================================================================== */
 
 import { store, uid } from './store.js';
-import { AtmosphereEngine, SCENES } from './atmosphere.js';
-import {
-  SanctuaryRoomEngine,
-  LAMP_COLORS,
-  LIGHTING_PRESETS,
-  CAMERA_VIEWS,
-  COMPANION_SPOTS,
-} from './room.js';
+import { APP_META } from './version.js';
+import { AtmosphereEngine } from './atmosphere.js';
+import { SanctuaryRoomEngine } from './room.js';
 import { TimerController } from './timer.js';
 import { TasksController } from './tasks.js';
 import { CompanionEngine } from './companion.js';
-import { CollectionController, COMPANIONS } from './rewards.js';
+import { CollectionController, COMPANIONS, getCompanionById } from './rewards.js';
+import { JourneyController } from './journey.js';
 import { AudioEngine } from './audio.js';
 import { StatsController } from './stats.js';
 import { getItemSVG } from './illustrations.js';
@@ -28,18 +24,15 @@ import {
   escapeHTML,
 } from './ui.js';
 
-const systemDarkMedia = window.matchMedia('(prefers-color-scheme: dark)');
-
 function resolveTheme(mode) {
-  if (mode === 'system') return systemDarkMedia.matches ? 'dark' : 'light';
   return mode === 'light' ? 'light' : 'dark';
 }
 
 const DRAWER_META = {
-  room: { title: 'Room & Atmosphere', sub: 'Customize window sky, lamp glow, lighting & resting spot', wide: false },
+  room: { title: 'Room Library', sub: '10 free sanctuaries — click to preview, Apply to save', wide: true },
   tasks: { title: 'Focus Tasks', sub: 'Pin a task to your timer and track completed sessions', wide: false },
-  companion: { title: 'Companion Sanctuary', sub: 'Interact on breaks, rename, or switch companions', wide: false },
-  collection: { title: 'Stardust Collection', sub: 'Unlock companions, beds, toys, accessories & room decor', wide: true },
+  companion: { title: 'Companion Sanctuary', sub: 'Interact, rename, or choose your companion', wide: false },
+  journey: { title: 'My Journey', sub: 'Every little step matters.', wide: true },
   statistics: { title: 'Statistics & Milestones', sub: 'Actual recorded focus history — calm progress, zero guilt', wide: true },
   settings: { title: 'Settings & Backup', sub: 'Timer intervals, performance, theme & local JSON backup', wide: false },
 };
@@ -48,14 +41,26 @@ class NoctelleApp {
   constructor() {
     this.activeView = 'focus';
     this.atmosphere = new AtmosphereEngine(document.getElementById('atmosphere-canvas'));
-    this.room = new SanctuaryRoomEngine();
     this.audio = new AudioEngine();
     this.collection = new CollectionController();
+    this.journey = new JourneyController();
     this.stats = new StatsController();
 
     this.companion = new CompanionEngine({
-      onNavigateToCollection: () => this.switchView('collection'),
+      onNavigateToCollection: () => this.switchView('journey'),
       playSfx: (id) => this.audio.playSfx(id),
+    });
+
+    this.room = new SanctuaryRoomEngine({
+      onSceneChange: (roomMeta, sceneData) => {
+        const s = store.get();
+        this.atmosphere.configure({
+          roomId: roomMeta.id,
+          reducedMotion: s.reducedMotion,
+          performanceMode: s.performanceMode,
+        });
+        this.companion.setRoomScene(sceneData);
+      },
     });
 
     this.tasks = new TasksController({
@@ -68,6 +73,7 @@ class NoctelleApp {
         this.companion.setTimerState(reward?.missionCompleted ? 'missionComplete' : 'complete');
         this.showCompletionCelebration(reward);
       },
+      onTimerEndMedia: () => this.audio.pauseActiveMedia(),
       playChime: () => this.audio.playSfx('session-complete'),
       playSfx: (id) => this.audio.playSfx(id),
     });
@@ -78,22 +84,17 @@ class NoctelleApp {
     this.bindNavigation();
     this.bindTimerWidget();
     this.bindMissionUI();
-    this.bindRoomCustomization();
     this.bindThemeToggle();
     this.bindSettings();
     this.bindShortcuts();
     this.applyAppearance();
-    this.renderRoomCustomization();
     this.renderMissionUI();
-
-    systemDarkMedia.addEventListener('change', () => {
-      if (store.get().theme === 'system') this.applyAppearance();
-    });
+    this.renderAboutNoctelle();
+    this.dismissOpeningSplash();
 
     store.subscribe((_, topic) => {
       if (['appearance', 'room', 'settings', 'mission', 'rewards', 'companion', 'import', 'reset'].includes(topic)) {
         this.applyAppearance();
-        this.renderRoomCustomization();
         this.renderMissionUI();
         this.syncSettingsInputs();
       }
@@ -109,6 +110,11 @@ class NoctelleApp {
     // Clicking the already-open panel toggles back to full unobstructed Focus sanctuary
     if (viewName !== 'focus' && this.activeView === viewName && !drawer?.classList.contains('hidden')) {
       viewName = 'focus';
+    }
+
+    // Revert any unapplied room preview when leaving the Room Library drawer
+    if (this.activeView === 'room' && viewName !== 'room') {
+      this.room.cancelPreview();
     }
 
     this.activeView = viewName;
@@ -127,6 +133,9 @@ class NoctelleApp {
         sec.classList.toggle('active', sec.id === `view-${viewName}`);
       });
 
+      if (viewName === 'journey') {
+        this.journey.syncToActiveCompanion();
+      }
       if (viewName === 'statistics') {
         requestAnimationFrame(() => this.stats.render());
       }
@@ -151,11 +160,12 @@ class NoctelleApp {
     });
 
     document.getElementById('stardust-pill-btn')?.addEventListener('click', () => {
-      this.switchView('collection');
+      this.switchView('journey');
     });
 
     document.getElementById('btn-open-mixer')?.addEventListener('click', () => openPopover('popover-mixer'));
     document.getElementById('btn-open-music')?.addEventListener('click', () => openPopover('popover-music'));
+    document.getElementById('btn-open-audio-settings')?.addEventListener('click', () => openPopover('popover-audio-settings'));
 
     document.getElementById('btn-distraction-free')?.addEventListener('click', () => {
       this.toggleDistractionFree();
@@ -210,7 +220,11 @@ class NoctelleApp {
     const applyWidgetSize = () => {
       const isExpanded = store.get().timerWidget?.size === 'expanded';
       widget?.classList.toggle('expanded', isExpanded);
-      expandedPanel?.classList.toggle('hidden', !isExpanded);
+      if (expandedPanel) {
+        expandedPanel.classList.toggle('is-open', isExpanded);
+        expandedPanel.setAttribute('aria-hidden', String(!isExpanded));
+        expandedPanel.inert = !isExpanded;
+      }
       methodBtn?.setAttribute('aria-expanded', String(isExpanded));
     };
 
@@ -283,9 +297,9 @@ class NoctelleApp {
 
     if (compSel) {
       compSel.innerHTML = COMPANIONS.map(
-        (c) => `<option value="${c.id}">${c.name} (${c.gait})</option>`
+        (c) => `<option value="${c.id}">${c.name} (${c.gaitLabel})</option>`
       ).join('');
-      compSel.value = store.get().companion.activeId || 'cat';
+      compSel.value = store.get().companion.activeId || 'lunar-cat';
     }
 
     methodSel?.addEventListener('change', () => {
@@ -311,7 +325,7 @@ class NoctelleApp {
       const method = methodSel?.value || 'pomodoro';
       const sessionMinutes = Math.max(1, Math.min(180, Number(sessInput?.value) || 25));
       const breakMinutes = Math.max(1, Math.min(60, Number(brkInput?.value) || 5));
-      const companionId = compSel?.value || store.get().companion.activeId || 'cat';
+      const companionId = compSel?.value || store.get().companion.activeId || 'lunar-cat';
 
       if (!name) return;
 
@@ -433,121 +447,14 @@ class NoctelleApp {
     }
   }
 
-  /* ==================== Room & Atmosphere Customization ==================== */
-  bindRoomCustomization() {
-    document.getElementById('scene-grid')?.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-scene-id]');
-      if (!btn) return;
-      const id = btn.dataset.sceneId;
-      store.update((s) => {
-        s.scene = id;
-      }, 'appearance');
-      const sc = SCENES.find((x) => x.id === id);
-      showToast(`Window Atmosphere: ${sc?.name || id}`);
-    });
-
-    document.getElementById('room-lamp-swatches')?.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-lamp-id]');
-      if (!btn) return;
-      store.update((s) => {
-        s.room.lampColor = btn.dataset.lampId;
-      }, 'room');
-    });
-
-    document.getElementById('room-lighting-swatches')?.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-lighting-id]');
-      if (!btn) return;
-      store.update((s) => {
-        s.room.lightingPreset = btn.dataset.lightingId;
-      }, 'room');
-    });
-
-    document.getElementById('room-camera-swatches')?.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-camera-id]');
-      if (!btn) return;
-      store.update((s) => {
-        s.room.cameraView = btn.dataset.cameraId;
-      }, 'room');
-    });
-
-    document.getElementById('room-spot-swatches')?.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-spot-id]');
-      if (!btn) return;
-      store.update((s) => {
-        s.room.companionSpot = btn.dataset.spotId;
-      }, 'room');
-    });
-  }
-
-  renderRoomCustomization() {
-    const s = store.get();
-    const room = s.room || { lampColor: 'amber', lightingPreset: 'cozy', cameraView: 'wide', companionSpot: 'rug' };
-
-    const sceneGrid = document.getElementById('scene-grid');
-    if (sceneGrid) {
-      sceneGrid.innerHTML = SCENES.map(
-        (sc) => `
-        <button class="scene-option ${sc.id === s.scene ? 'active' : ''}" data-scene-id="${sc.id}" style="background:${sc.preview};">
-          <span class="scene-option-name">${sc.name}</span>
-          <span class="scene-option-desc">${sc.desc}</span>
-        </button>`
-      ).join('');
-    }
-
-    const lampEl = document.getElementById('room-lamp-swatches');
-    if (lampEl) {
-      lampEl.innerHTML = LAMP_COLORS.map(
-        (l) => `
-        <button class="swatch-btn ${l.id === room.lampColor ? 'active' : ''}" data-lamp-id="${l.id}">
-          <span class="swatch-dot" style="background:${l.hex}; color:${l.hex};"></span>
-          <span>${l.name}</span>
-        </button>`
-      ).join('');
-    }
-
-    const lightEl = document.getElementById('room-lighting-swatches');
-    if (lightEl) {
-      lightEl.innerHTML = LIGHTING_PRESETS.map(
-        (p) => `
-        <button class="swatch-btn ${p.id === room.lightingPreset ? 'active' : ''}" data-lighting-id="${p.id}" title="${p.desc}">
-          <span>${p.name}</span>
-        </button>`
-      ).join('');
-    }
-
-    const camEl = document.getElementById('room-camera-swatches');
-    if (camEl) {
-      camEl.innerHTML = CAMERA_VIEWS.map(
-        (c) => `
-        <button class="swatch-btn ${c.id === room.cameraView ? 'active' : ''}" data-camera-id="${c.id}">
-          <span>${c.name}</span>
-        </button>`
-      ).join('');
-    }
-
-    const spotEl = document.getElementById('room-spot-swatches');
-    if (spotEl) {
-      spotEl.innerHTML = COMPANION_SPOTS.map(
-        (sp) => `
-        <button class="swatch-btn ${sp.id === room.companionSpot ? 'active' : ''}" data-spot-id="${sp.id}">
-          <span>${sp.name}</span>
-        </button>`
-      ).join('');
-    }
-  }
-
-  /* ==================== Theme & Appearance ==================== */
+  /* ==================== Theme & Appearance (Dark / Light Only, Independent of Room) ==================== */
   bindThemeToggle() {
     document.getElementById('btn-cycle-theme')?.addEventListener('click', () => {
-      const order = ['dark', 'light', 'system'];
-      const cur = store.get().theme;
-      const next = order[(order.indexOf(cur) + 1) % order.length];
+      const next = store.get().theme === 'light' ? 'dark' : 'light';
       store.update((s) => {
         s.theme = next;
-        if (next === 'light' && s.scene === 'aurora') s.scene = 'dawn';
-        if (next === 'dark' && s.scene === 'dawn') s.scene = 'aurora';
       }, 'appearance');
-      showToast(`Theme: ${next === 'light' ? 'Light (Lavender Dawn)' : next === 'system' ? 'System' : 'Dark (Midnight)'}`);
+      showToast(`UI Theme: ${next === 'light' ? 'Light' : 'Dark'}`);
     });
   }
 
@@ -562,12 +469,11 @@ class NoctelleApp {
     if (metaTheme) metaTheme.setAttribute('content', resolved === 'light' ? '#E8E0F6' : '#070A16');
 
     this.atmosphere.configure({
-      scene: s.scene,
-      theme: resolved,
+      roomId: this.room.previewRoomId || this.room.getSavedRoomId(),
       reducedMotion: s.reducedMotion,
       performanceMode: s.performanceMode,
     });
-    this.room.sync();
+    this.room.syncStyling();
 
     if (this.activeView === 'statistics') {
       this.stats.renderCharts();
@@ -607,7 +513,10 @@ class NoctelleApp {
     const xpEl = document.getElementById('celebration-xp');
     const msEl = document.getElementById('celebration-milestone');
 
-    if (artEl) artEl.innerHTML = getItemSVG(state.companion.activeId || 'cat');
+    const comp = getCompanionById(state.companion.activeId);
+    if (artEl) {
+      artEl.innerHTML = `<img src="./${escapeHTML(comp.preview)}" alt="${escapeHTML(comp.name)}" style="width:100%; height:100%; object-fit:contain;" />`;
+    }
     const totalDust = (reward?.stardustEarned || 0) + (reward?.dailyBonus || 0);
     const mins = reward?.durationMinutes ? `${Math.round(reward.durationMinutes * 10) / 10} min` : 'Focus';
 
@@ -680,6 +589,7 @@ class NoctelleApp {
 
     bindToggle('toggle-autostart', (s) => s.settings.autoStartNext, (s, v) => (s.settings.autoStartNext = v));
     bindToggle('toggle-notifications', (s) => s.settings.notificationsEnabled, (s, v) => (s.settings.notificationsEnabled = v));
+    bindToggle('toggle-pause-media', (s) => s.settings.pauseMediaOnTimerEnd, (s, v) => (s.settings.pauseMediaOnTimerEnd = v));
     bindToggle('toggle-reduced-motion', (s) => s.reducedMotion, (s, v) => (s.reducedMotion = v), 'appearance');
     bindToggle('toggle-performance', (s) => s.performanceMode, (s, v) => (s.performanceMode = v), 'appearance');
 
@@ -690,7 +600,7 @@ class NoctelleApp {
       }, 'appearance');
     });
 
-    document.getElementById('btn-export-json')?.addEventListener('click', () => {
+    const exportBackupFile = () => {
       const blob = new Blob([store.exportJSON()], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -699,7 +609,9 @@ class NoctelleApp {
       a.click();
       URL.revokeObjectURL(url);
       showToast('Backup exported as JSON.');
-    });
+    };
+
+    document.getElementById('btn-export-json')?.addEventListener('click', exportBackupFile);
 
     const importInput = document.getElementById('import-file-input');
     document.getElementById('btn-import-json')?.addEventListener('click', () => importInput?.click());
@@ -708,10 +620,18 @@ class NoctelleApp {
       if (!file) return;
       try {
         const text = await file.text();
+        // Validate JSON before asking to overwrite existing user data
+        const parsed = JSON.parse(text);
+        const data = parsed?.app === 'Noctelle' && parsed.data ? parsed.data : parsed;
+        if (!data || typeof data !== 'object' || !data.settings || !data.companion) {
+          throw new Error('Invalid Noctelle backup file.');
+        }
+        const ok = window.confirm('Import this backup? This will replace your current local Noctelle data.');
+        if (!ok) return;
         store.importJSON(text);
         this.timer.hydrate();
         this.audio.renderAll();
-        this.renderRoomCustomization();
+        this.room.renderLibraryUI();
         showToast('Backup restored successfully!', 'reward');
       } catch (err) {
         showToast(err.message || 'Invalid backup file.', 'error');
@@ -721,12 +641,14 @@ class NoctelleApp {
     });
 
     document.getElementById('btn-reset-data')?.addEventListener('click', () => {
-      if (!window.confirm('Reset all local Noctelle data (tasks, history, Stardust, companion)?')) return;
+      const wantBackup = window.confirm('Would you like to export a JSON backup before resetting all local data? Click OK to export first, or Cancel to skip backup.');
+      if (wantBackup) exportBackupFile();
+      if (!window.confirm('Permanently reset all local Noctelle data (tasks, history, Journey, Stardust, companion)?')) return;
       store.resetAll();
       this.timer.hydrate();
       this.audio.clearAllAmbience();
       this.audio.renderAll();
-      this.renderRoomCustomization();
+      this.room.renderLibraryUI();
       showToast('All local data reset to defaults.');
     });
   }
@@ -743,15 +665,45 @@ class NoctelleApp {
     setVal('set-deep-focus', s.settings.deepFocus);
     setVal('set-deep-break', s.settings.deepBreak);
     setVal('set-daily-goal', s.settings.dailyGoalMinutes);
-    setVal('set-theme-mode', s.theme);
+    setVal('set-theme-mode', s.theme === 'light' ? 'light' : 'dark');
 
     const setToggle = (id, checked) => {
       document.getElementById(id)?.setAttribute('aria-checked', String(Boolean(checked)));
     };
     setToggle('toggle-autostart', s.settings.autoStartNext);
     setToggle('toggle-notifications', s.settings.notificationsEnabled);
+    setToggle('toggle-pause-media', s.settings.pauseMediaOnTimerEnd);
     setToggle('toggle-reduced-motion', s.reducedMotion);
     setToggle('toggle-performance', s.performanceMode);
+  }
+
+  renderAboutNoctelle() {
+    const set = (id, text) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    };
+    set('about-app-name', APP_META.name);
+    set('about-app-version', APP_META.version);
+    set('about-app-tagline', APP_META.tagline);
+    set('about-app-desc', APP_META.description);
+    set('about-app-status', `${APP_META.updateName} · ${APP_META.status}`);
+    const repo = document.getElementById('about-app-repo');
+    if (repo) repo.href = APP_META.repoUrl;
+  }
+
+  dismissOpeningSplash() {
+    const splash = document.getElementById('app-splash');
+    if (!splash) return;
+    const s = store.get();
+    const skipAnim = Boolean(s.reducedMotion || s.performanceMode || s.timer?.status === 'running');
+    if (skipAnim) {
+      splash.remove();
+      return;
+    }
+    requestAnimationFrame(() => {
+      splash.classList.add('is-leaving');
+      window.setTimeout(() => splash.remove(), 320);
+    });
   }
 
   bindShortcuts() {

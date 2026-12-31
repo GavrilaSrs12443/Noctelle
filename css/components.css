@@ -211,18 +211,22 @@
 .timer-phase-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 6px;
   min-height: 24px;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .phase-badge {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font-size: 12px;
+  gap: 6px;
+  font-size: 11.5px;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
+  white-space: nowrap;
+  flex-shrink: 0;
   color: var(--accent-moonlight);
 }
 
@@ -246,6 +250,8 @@
 .timer-readout-wrap {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  text-align: center;
   gap: 8px;
   width: 100%;
 }
@@ -257,6 +263,8 @@
   line-height: 0.96;
   letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
+  text-align: center;
+  width: 100%;
   color: var(--text-primary);
   text-shadow: 0 6px 24px rgba(6, 9, 22, 0.36);
   transition: font-size var(--dur-med) var(--ease-out);
@@ -345,24 +353,26 @@
   transition: width var(--dur-med) var(--ease-out);
 }
 
-/* Custom Timer Inline Bar (Compact architectural row) */
+/* Custom Timer Inline Bar (Compact architectural row constrained to 282px panel) */
 .custom-timer-bar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  padding: 7px 8px;
   border-radius: var(--radius-sm);
   background: var(--surface-glass);
   border: 1px solid var(--border-hairline);
-  font-size: 12.5px;
+  font-size: 11.5px;
   color: var(--text-secondary);
 }
 
 .custom-timer-bar input[type="number"] {
-  width: 58px;
-  min-height: 30px;
-  padding: 3px 6px;
+  width: 46px;
+  min-height: 28px;
+  padding: 2px 4px;
   text-align: center;
   border-radius: var(--radius-xs);
   background: var(--surface-input);
@@ -882,20 +892,6 @@
   text-align: left;
 }
 
-.spotify-embed-frame {
-  width: 100%;
-  min-height: 152px;
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  background: rgba(8, 11, 23, 0.55);
-  border: 1px solid var(--border-subtle);
-  margin-top: 12px;
-  display: grid;
-  place-items: center;
-  padding: 12px;
-  text-align: center;
-}
-
 @media (max-width: 560px) {
   .now-playing-card { flex-direction: column; align-items: stretch; gap: 12px; }
   .exp-cover-art { width: 64px; height: 64px; }
@@ -921,7 +917,7 @@
   right: 20px;
   bottom: 82px;
   z-index: 44;
-  width: 300px;
+  width: 320px;
   border-radius: var(--radius-md);
   overflow: hidden;
   background: var(--surface-elevated);
@@ -1140,6 +1136,810 @@
   .mode-tab { padding: 7px 7px 8px; font-size: 11.5px; }
   .timer-progress-track { margin-inline: auto; }
   .timer-digits { font-size: clamp(36px, 11vw, 46px); }
-  .toast-stack { right: 12px; left: 12px; align-items: center; }
+  .toast-stack { top: 56px; right: 12px; left: 12px; transform: none; align-items: center; }
   .yt-mini-dock { right: 12px; bottom: 126px; width: calc(100vw - 24px); max-width: 320px; }
+}
+
+
+/* ==========================================================================
+   Free Room Library (Desktop Slide-Over 2-3 Col / Mobile Bottom Sheet 2 Col)
+   ========================================================================== */
+.room-cat-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.room-cat-tab {
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: var(--surface-subtle);
+  border: 1px solid transparent;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+.room-cat-tab:hover {
+  color: var(--text-primary);
+  background: var(--surface-subtle-hover);
+}
+.room-cat-tab.active {
+  color: var(--text-primary);
+  background: rgba(140, 122, 212, 0.22);
+  border-color: rgba(140, 122, 212, 0.5);
+}
+
+.room-preview-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+.room-preview-meta {
+  min-width: 0;
+  flex: 1;
+}
+.room-preview-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.room-cat-label {
+  font-size: 11px;
+  color: var(--accent-moonlight);
+  font-weight: 500;
+}
+.room-variant-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.room-variant-btn {
+  min-height: 26px;
+  padding: 0 9px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-hairline);
+}
+.room-variant-btn.active {
+  color: var(--text-primary);
+  border-color: rgba(229, 200, 136, 0.55);
+  background: rgba(229, 200, 136, 0.14);
+}
+
+.room-preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.room-applied-tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent-stardust);
+}
+
+.room-library-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (min-width: 1280px) {
+  .wide-drawer .room-library-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.room-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-hairline);
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.room-card:hover {
+  border-color: var(--border-subtle);
+  transform: translateY(-2px);
+}
+.room-card.is-selected {
+  border-color: rgba(229, 200, 136, 0.65);
+  box-shadow: 0 0 0 1px rgba(229, 200, 136, 0.2);
+}
+.room-card.is-previewing {
+  border-color: rgba(130, 191, 232, 0.72);
+  box-shadow: 0 0 0 1px rgba(130, 191, 232, 0.24);
+}
+
+.room-thumb-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #0b0f22;
+  overflow: hidden;
+}
+.room-thumb-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.room-status-tag {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  background: rgba(10, 14, 28, 0.82);
+  color: var(--accent-stardust);
+  border: 1px solid rgba(229, 200, 136, 0.35);
+}
+.room-status-tag.preview {
+  color: var(--accent-moonlight);
+  border-color: rgba(130, 191, 232, 0.45);
+}
+
+.room-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+}
+.room-card-info {
+  min-width: 0;
+  flex: 1;
+}
+.room-card-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.room-card-cat {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.room-apply-btn {
+  min-height: 28px !important;
+  padding: 0 9px !important;
+  font-size: 11.5px !important;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   Active Audio Source Indicator & Independent Audio Channels
+   ========================================================================== */
+.dock-source-badge {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(140, 122, 212, 0.18);
+  color: var(--accent-moonlight);
+  flex-shrink: 0;
+}
+
+.exp-source-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-moonlight);
+  margin-bottom: 2px;
+}
+
+.icon-btn.is-muted {
+  color: var(--accent-rose);
+  border-color: rgba(237, 159, 185, 0.45);
+}
+
+.audio-channels-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.audio-channel-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-hairline);
+}
+
+.audio-channel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+@media (max-width: 860px) {
+  .room-preview-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  .room-preview-actions {
+    justify-content: flex-end;
+  }
+  .room-library-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .room-card-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 7px 8px;
+  }
+  .room-apply-btn {
+    width: 100%;
+  }
+  .dock-source-badge {
+    display: none;
+  }
+}
+
+
+/* ==========================================================================
+   My Journey — Companion Bond, Period Metrics & Memory Collection
+   Cozy, personal, celestial design for Dark & Light themes (Zero Card Soup)
+   ========================================================================== */
+.journey-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.journey-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.journey-comp-selector {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+  flex: 1;
+  min-width: 0;
+  scrollbar-width: thin;
+}
+
+.journey-comp-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 4px 10px 4px 5px;
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.journey-comp-chip:hover {
+  color: var(--text-primary);
+  background: var(--surface-subtle-hover);
+}
+.journey-comp-chip.active {
+  color: var(--text-primary);
+  background: rgba(140, 122, 212, 0.2);
+  border-color: rgba(229, 200, 136, 0.58);
+}
+
+.journey-chip-thumb {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  object-fit: contain;
+  background: rgba(10, 14, 28, 0.25);
+  flex-shrink: 0;
+}
+.journey-chip-active-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-stardust);
+  flex-shrink: 0;
+}
+
+.journey-stardust-pill {
+  flex-shrink: 0;
+}
+
+/* Companion Hero Profile */
+.journey-hero {
+  --species-accent: #9B8AE6;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 18px;
+  border-radius: var(--radius-md);
+  background:
+    radial-gradient(circle at 16% 50%, color-mix(in srgb, var(--species-accent) 18%, transparent), transparent 62%),
+    var(--surface-subtle);
+  border: 1px solid color-mix(in srgb, var(--species-accent) 32%, var(--border-hairline));
+}
+
+.journey-hero-art-wrap {
+  width: 112px;
+  height: 112px;
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 62%, color-mix(in srgb, var(--species-accent) 22%, transparent), rgba(8, 11, 23, 0.22) 78%);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.journey-hero-art {
+  width: 98px;
+  height: 98px;
+  object-fit: contain;
+  display: block;
+}
+
+.journey-hero-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.journey-hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.journey-hero-name {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--text-primary);
+}
+
+.journey-hero-species {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.journey-bond-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--species-accent) 20%, var(--surface-elevated));
+  border: 1px solid color-mix(in srgb, var(--species-accent) 44%, transparent);
+}
+
+.journey-bond-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.journey-bond-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.journey-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-subtle-hover);
+  overflow: hidden;
+}
+
+.journey-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-lavender), var(--accent-stardust));
+  transition: width 320ms var(--ease-out);
+}
+
+.journey-first-date {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+/* Period Segmented Control */
+.journey-period-bar {
+  display: inline-grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-hairline);
+}
+
+.journey-period-btn {
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.journey-period-btn:hover {
+  color: var(--text-primary);
+}
+.journey-period-btn.active {
+  background: var(--surface-elevated);
+  color: var(--text-primary);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);
+}
+
+/* Journey Overview (Max 3 Metrics) */
+.journey-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.journey-metric {
+  padding: 13px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-hairline);
+}
+
+.journey-metric-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.journey-metric-val {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-top: 4px;
+}
+
+.journey-empty-state {
+  padding: 16px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  border: 1px dashed var(--border-subtle);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+
+/* Next Milestone */
+.journey-milestone-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-hairline);
+}
+
+.journey-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.journey-section-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* Compact Memory Collection */
+.journey-memories-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.journey-memory-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 9px;
+  background: var(--surface-subtle);
+  border: 1px solid rgba(229, 200, 136, 0.34);
+}
+
+.journey-memory-icon {
+  font-size: 14px;
+  color: var(--accent-stardust);
+  line-height: 1;
+}
+
+.journey-memory-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.journey-memory-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.journey-memory-date {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+/* Gentle Motivation */
+.journey-motivation {
+  text-align: center;
+  font-size: 13px;
+  font-style: italic;
+  color: var(--text-secondary);
+  padding: 4px 8px 2px;
+}
+
+/* Companion Sanctuary Secondary Actions & Compact Owned Gear */
+.playground-actions-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.owned-gear-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.owned-gear-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-hairline);
+  text-align: left;
+  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+.owned-gear-chip:hover {
+  background: var(--surface-subtle-hover);
+}
+.owned-gear-chip.equipped {
+  border-color: rgba(130, 191, 232, 0.56);
+  background: rgba(130, 191, 232, 0.12);
+}
+.owned-gear-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.owned-gear-meta {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  text-transform: capitalize;
+}
+
+@media (max-width: 600px) {
+  .journey-hero {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 14px;
+    gap: 12px;
+  }
+  .journey-hero-top {
+    justify-content: center;
+  }
+  .journey-metrics-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .journey-metric {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px;
+  }
+  .journey-metric-val {
+    font-size: 18px;
+    margin-top: 0;
+  }
+  .journey-period-btn {
+    padding: 0 6px;
+    font-size: 11px;
+  }
+}
+
+
+/* ==========================================================================
+   Noctelle Brand Identity — Opening Splash & About Noctelle (v0.9.0)
+   ========================================================================== */
+.brand-mark img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  display: block;
+}
+
+.app-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  background: #151528;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 280ms var(--ease-out);
+}
+.app-splash.is-leaving {
+  opacity: 0;
+}
+.app-splash-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+}
+.app-splash-veil {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 68% 60% at 50% 42%, rgba(21, 21, 40, 0.36), rgba(21, 21, 40, 0.78) 100%);
+}
+.app-splash-identity {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  padding: 20px;
+}
+.app-splash-logo {
+  width: 84px;
+  height: 84px;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 24px rgba(21, 21, 40, 0.65));
+}
+.app-splash-title {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 600;
+  color: #E9E7FA;
+  letter-spacing: 0.02em;
+}
+.app-splash-tagline {
+  font-size: 13px;
+  color: #C8C0FF;
+}
+
+/* About Noctelle Card inside Settings */
+.about-noctelle-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.about-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.about-logo {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  object-fit: contain;
+  flex-shrink: 0;
+  background: rgba(21, 21, 40, 0.4);
+  padding: 4px;
+  border: 1px solid var(--border-hairline);
+}
+.about-title-block {
+  min-width: 0;
+  flex: 1;
+}
+.about-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.about-version-tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(200, 192, 255, 0.16);
+  color: var(--accent-stardust);
+  border: 1px solid rgba(244, 217, 154, 0.34);
+}
+.about-desc {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+.about-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-hairline);
+  font-size: 12px;
+}
+.about-meta-item {
+  color: var(--text-muted);
+}
+.about-repo-link {
+  color: var(--accent-moonlight);
+  font-weight: 600;
+  text-decoration: none;
+}
+.about-repo-link:hover {
+  text-decoration: underline;
 }

@@ -170,9 +170,35 @@ export class TasksController {
       const task = s.tasks.find((t) => t.id === id);
       if (!task) return;
       task.done = !task.done;
-      if (task.done && s.timer.activeTaskId === id) {
-        const nextActive = s.tasks.find((t) => !t.done);
-        s.timer.activeTaskId = nextActive ? nextActive.id : null;
+      if (task.done) {
+        task.completedAt = Date.now();
+        // Attribute to a companion ONLY if the task is linked to a recorded session,
+        // active focus timer, or active mission with that companion.
+        const linkedSession = (s.sessions || []).find((sess) => sess.taskId === id && sess.companionId);
+        const isActiveTaskDuringFocus =
+          s.timer.activeTaskId === id &&
+          (s.timer.status === 'running' || s.timer.status === 'paused' || s.mission?.status === 'active');
+
+        if (linkedSession?.companionId) {
+          task.completedWithCompanionId = linkedSession.companionId;
+        } else if (task.lastCompanionId) {
+          task.completedWithCompanionId = task.lastCompanionId;
+        } else if (isActiveTaskDuringFocus) {
+          task.completedWithCompanionId =
+            s.mission?.status === 'active' && s.mission.companionId
+              ? s.mission.companionId
+              : s.companion.activeId;
+        } else {
+          task.completedWithCompanionId = null;
+        }
+
+        if (s.timer.activeTaskId === id) {
+          const nextActive = s.tasks.find((t) => !t.done);
+          s.timer.activeTaskId = nextActive ? nextActive.id : null;
+        }
+      } else {
+        task.completedAt = null;
+        task.completedWithCompanionId = null;
       }
     }, 'tasks');
   }

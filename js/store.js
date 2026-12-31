@@ -14,6 +14,8 @@ export const DEFAULT_STATE = {
   tasksRailOpen: false,
 
   room: {
+    activeRoomId: 'aurora-sanctuary',
+    activeVariantId: null,
     lampColor: 'amber',
     lightingPreset: 'cozy',
     cameraView: 'wide',
@@ -35,9 +37,11 @@ export const DEFAULT_STATE = {
     longSession: 90,
     customFocus: 30,
     customBreak: 5,
+    customPurpose: 'focus', // 'focus' | 'break' (Personal / Entertainment timer)
     dailyGoalMinutes: 60,
     autoStartNext: false,
     notificationsEnabled: true,
+    pauseMediaOnTimerEnd: false,
   },
 
   mission: {
@@ -48,7 +52,7 @@ export const DEFAULT_STATE = {
     method: 'pomodoro', // 'pomodoro' | 'deep' | 'custom' | 'stopwatch'
     sessionMinutes: 25,
     breakMinutes: 5,
-    companionId: 'cat',
+    companionId: 'lunar-cat',
     status: 'idle', // 'idle' | 'active' | 'completed'
     startedAt: null,
     completedAt: null,
@@ -76,9 +80,18 @@ export const DEFAULT_STATE = {
   categories: ['Work', 'Study', 'Personal'],
 
   companion: {
-    activeId: 'cat',
+    activeId: 'lunar-cat',
     name: 'Lumi',
-    unlockedCompanions: ['cat', 'fox', 'bunny', 'penguin', 'bear', 'dragon'],
+    unlockedCompanions: [
+      'lunar-cat',
+      'cloud-bunny',
+      'arctic-fox',
+      'aurora-penguin',
+      'polar-bear',
+      'moon-dragon',
+      'starlit-owl',
+      'blossom-shiba',
+    ],
     equipped: {
       bed: 'bed_cloud',
       toy: 'toy_yarn',
@@ -96,14 +109,25 @@ export const DEFAULT_STATE = {
   },
 
   audio: {
+    activeSource: 'originals', // 'originals' | 'local' | 'youtube'
     masterVolume: 0.75,
     muted: false,
     musicVolume: 0.7,
+    musicEnabled: true,
+    ambienceVolume: 0.85,
+    ambienceEnabled: true,
+    sfxVolume: 0.8,
+    sfxEnabled: true,
     shuffle: false,
     repeat: false,
     currentTrackId: 'under-the-aurora',
     favorites: [],
-    spotifyUrl: '',
+    youtubeUrl: '',
+    savedPositions: {
+      originals: 0,
+      local: 0,
+      youtube: 0,
+    },
     ambience: {
       rain: 0,
       fireplace: 0,
@@ -135,9 +159,62 @@ function deepMerge(target, source) {
   return out;
 }
 
+const LEGACY_COMPANION_IDS = {
+  cat: 'lunar-cat',
+  bunny: 'cloud-bunny',
+  fox: 'arctic-fox',
+  penguin: 'aurora-penguin',
+  bear: 'polar-bear',
+  dragon: 'moon-dragon',
+  owl: 'starlit-owl',
+  shiba: 'blossom-shiba',
+};
+const ALL_COMPANION_IDS = [
+  'lunar-cat',
+  'cloud-bunny',
+  'arctic-fox',
+  'aurora-penguin',
+  'polar-bear',
+  'moon-dragon',
+  'starlit-owl',
+  'blossom-shiba',
+];
+
+function mapCompanionId(id) {
+  if (!id) return 'lunar-cat';
+  if (LEGACY_COMPANION_IDS[id]) return LEGACY_COMPANION_IDS[id];
+  return ALL_COMPANION_IDS.includes(id) ? id : 'lunar-cat';
+}
+
 function normalizeMissionState(state) {
-  // Ensure all 6 companions are available for mission selection
-  state.companion.unlockedCompanions = ['cat', 'fox', 'bunny', 'penguin', 'bear', 'dragon'];
+  // Normalize theme strictly to 'dark' or 'light' (System mode removed)
+  state.theme = state.theme === 'light' ? 'light' : 'dark';
+
+  // Safely clean up legacy Spotify audio state without affecting any other user data
+  if (state.audio) {
+    if (!['originals', 'local', 'youtube'].includes(state.audio.activeSource)) {
+      state.audio.activeSource = 'originals';
+    }
+    if ('spotifyUrl' in state.audio) delete state.audio.spotifyUrl;
+    if (state.audio.savedPositions && 'spotify' in state.audio.savedPositions) {
+      delete state.audio.savedPositions.spotify;
+    }
+  }
+
+  // Ensure all 8 official companions are available and map any legacy IDs safely
+  state.companion.unlockedCompanions = [...ALL_COMPANION_IDS];
+  state.companion.activeId = mapCompanionId(state.companion.activeId);
+
+  if (state.mission?.companionId) {
+    state.mission.companionId = mapCompanionId(state.mission.companionId);
+  }
+  if (Array.isArray(state.missionHistory)) {
+    state.missionHistory.forEach((h) => {
+      if (h?.companionId) h.companionId = mapCompanionId(h.companionId);
+    });
+  } else {
+    state.missionHistory = [];
+  }
 
   // Enforce companion lock across page refresh if a mission is active
   if (state.mission?.status === 'active' && state.mission.id && state.mission.companionId) {
@@ -146,10 +223,7 @@ function normalizeMissionState(state) {
   if (!Array.isArray(state.mission.countedSessionIds)) {
     state.mission.countedSessionIds = [];
   }
-  if (!Array.isArray(state.missionHistory)) {
-    state.missionHistory = [];
-  }
-  state.version = 5;
+  state.version = 6;
   return state;
 }
 

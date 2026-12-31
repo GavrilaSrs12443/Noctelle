@@ -4,25 +4,24 @@
    + Floating Draggable Focus Timer Widget + Bottom Media Dock
    ========================================================================== */
 
-/* Layer 0: Live Animated Sky (shines through the panoramic window cutout!) */
+/* Layer 0: Room Expansion Pack V1 High-Res Background Stage */
+.sanctuary-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition: filter var(--dur-slow) var(--ease-smooth);
+}
+
+/* Layer 1: Transparent Room-Specific Atmospheric Effects Canvas */
 #atmosphere-canvas {
   position: fixed;
   inset: 0;
   width: 100%;
   height: 100%;
-  z-index: 0;
+  z-index: 2;
   pointer-events: none;
-}
-
-/* Layer 1: Cozy 2.5D Sanctuary Room Architectural Stage */
-.sanctuary-stage {
-  position: fixed;
-  inset: 0;
-  z-index: 1;
-  overflow: hidden;
-  pointer-events: none;
-  transition: transform 700ms var(--ease-out), filter var(--dur-slow) var(--ease-smooth);
-  transform-origin: center center;
 }
 
 .sanctuary-room-layer {
@@ -32,83 +31,33 @@
   height: 100%;
 }
 
-.room-svg-fallback {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 0;
-}
-
 .room-art-img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center center;
-  transition: opacity 550ms var(--ease-smooth);
+  object-position: 50% 54%;
+  opacity: 0;
+  transition: opacity 520ms var(--ease-smooth);
   user-select: none;
   pointer-events: none;
 }
 
-.room-art-night {
-  z-index: 1;
+.room-art-img.is-visible {
   opacity: 1;
 }
 
-.room-art-dawn {
-  z-index: 2;
-  opacity: 0;
-}
-
-/* Smooth crossfade to Lavender Dawn room artwork in Light Mode or Dawn Scene */
-[data-theme="light"] .room-art-dawn,
-[data-scene="dawn"] .room-art-dawn {
-  opacity: 1;
-}
-
-/* Subtle interactive desk-lamp & candle color glow aligned to actual artwork lamp (16%, 41%) */
+/* Subtle interactive ambient lamp tint */
 .room-lamp-tint {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 2;
   pointer-events: none;
   mix-blend-mode: screen;
-  opacity: 0.42;
-  background:
-    radial-gradient(ellipse 26% 30% at 15% 43%, var(--lamp-glow), transparent 72%),
-    radial-gradient(ellipse 14% 18% at 95% 74%, var(--lamp-glow), transparent 70%);
+  opacity: 0.28;
+  background: radial-gradient(ellipse 30% 34% at 18% 46%, var(--lamp-glow), transparent 72%);
   transition: background var(--dur-med) var(--ease-smooth), opacity var(--dur-med) var(--ease-smooth);
-}
-
-[data-theme="light"] .room-lamp-tint {
-  opacity: 0.2;
-}
-
-/* Subtle atmospheric color grading per mood (honest tint over opaque room art) */
-.room-mood-tint {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  pointer-events: none;
-  transition: background var(--dur-slow) var(--ease-smooth), opacity var(--dur-slow) var(--ease-smooth);
-}
-
-[data-scene="rainy"] .room-mood-tint {
-  background: linear-gradient(180deg, rgba(16, 28, 56, 0.24), rgba(10, 18, 38, 0.14));
-}
-[data-scene="cosmic"] .room-mood-tint {
-  background: radial-gradient(ellipse 70% 55% at 50% 35%, rgba(132, 92, 224, 0.2), transparent 75%);
-  mix-blend-mode: screen;
-}
-[data-scene="ocean"] .room-mood-tint {
-  background: radial-gradient(ellipse 75% 60% at 50% 42%, rgba(72, 152, 224, 0.18), transparent 75%);
-  mix-blend-mode: screen;
-}
-[data-scene="enchanted"] .room-mood-tint {
-  background: radial-gradient(ellipse 68% 58% at 50% 55%, rgba(235, 188, 108, 0.14), transparent 72%);
-  mix-blend-mode: screen;
 }
 
 .sanctuary-svg {
@@ -385,6 +334,7 @@
   right: 18px;
   z-index: 35;
   width: 282px;
+  max-width: calc(100vw - 36px);
   padding: 12px 14px;
   border-radius: var(--radius-md);
   background: var(--surface-glass-strong);
@@ -395,22 +345,21 @@
   display: flex;
   flex-direction: column;
   gap: 9px;
-  transition: width var(--dur-med) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
-}
-
-.timer-widget.expanded {
-  width: 316px;
+  overflow-x: hidden;
+  transition: box-shadow var(--dur-fast) var(--ease-out);
 }
 
 .method-selector-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: space-between;
   gap: 5px;
+  width: 116px;
   min-height: 28px;
-  max-width: 175px;
-  padding: 0 9px;
+  padding: 0 8px;
+  flex-shrink: 0;
   border-radius: 7px;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--text-primary);
   background: var(--surface-subtle-hover);
@@ -443,27 +392,60 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 8px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  max-height: 0;
+  opacity: 0;
+  padding: 0 8px;
+  margin-top: -9px;
   border-radius: var(--radius-sm);
   background: var(--surface-subtle);
-  border: 1px solid var(--border-hairline);
+  border: 0 solid var(--border-hairline);
+  overflow: hidden;
+  pointer-events: none;
+  visibility: hidden;
+  transition:
+    max-height 180ms var(--ease-out),
+    opacity 160ms var(--ease-out),
+    padding 180ms var(--ease-out),
+    margin-top 180ms var(--ease-out),
+    visibility 180ms var(--ease-out);
+}
+
+.method-panel.is-open {
+  max-height: 340px;
+  opacity: 1;
+  padding: 8px;
+  margin-top: 0;
+  border-width: 1px;
+  pointer-events: auto;
+  visibility: visible;
+}
+
+body.reduced-motion .method-panel {
+  transition: none;
 }
 
 .method-option-list {
   display: grid;
   grid-template-columns: 1fr;
   gap: 4px;
+  width: 100%;
+  min-width: 0;
 }
 
 .method-option {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  min-height: 34px;
-  padding: 6px 10px;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding: 5px 8px;
   border-radius: 7px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--text-secondary);
   background: transparent;
@@ -510,7 +492,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: nowrap;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
   cursor: grab;
   user-select: none;
 }
@@ -807,10 +792,7 @@ body.distraction-free #btn-cycle-theme {
   .brand-tagline {
     display: none;
   }
-  /* Dedicated Portrait Room Framing: keeps arched aurora window + purple rug balanced */
-  .room-art-img {
-    object-position: 50% 42%;
-  }
+  /* Room focal point is driven dynamically per-room from scene.json mobileFocalPoint */
   /* Stacked Responsive Mobile Timer Widget — digits & controls on separate rows, zero overlap down to 320px! */
   .timer-widget,
   .timer-widget.expanded {
@@ -880,14 +862,16 @@ body.distraction-free #btn-cycle-theme {
   .timer-footer-row .daily-goal-bar {
     display: none;
   }
-  /* Mobile Drawer slides cleanly above mini dock & bottom nav */
+  /* Mobile Responsive Bottom Sheet Drawer — sits cleanly above mini dock & bottom nav with zero overlap */
   .workspace-drawer,
   .workspace-drawer.wide-drawer {
-    top: 54px;
-    left: 10px;
-    right: 10px;
+    top: auto;
+    left: 8px;
+    right: 8px;
     bottom: calc(116px + env(safe-area-inset-bottom, 0px));
+    max-height: calc(100dvh - 172px - env(safe-area-inset-bottom, 0px));
     width: auto;
+    border-radius: 16px 16px 12px 12px;
   }
   /* Mini Music Player (50px height, >=44px touch targets) */
   .audio-dock {

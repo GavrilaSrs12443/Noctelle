@@ -19,9 +19,10 @@ export function formatTime(ms) {
 }
 
 export class TimerController {
-  constructor({ onPhaseChange, onSessionComplete, playChime, playSfx }) {
+  constructor({ onPhaseChange, onSessionComplete, onTimerEndMedia, playChime, playSfx }) {
     this.onPhaseChange = onPhaseChange;
     this.onSessionComplete = onSessionComplete;
+    this.onTimerEndMedia = onTimerEndMedia;
     this.playChime = playChime;
     this.playSfx = playSfx;
     this.intervalId = null;
@@ -68,16 +69,23 @@ export class TimerController {
     this.applyCustomBtn?.addEventListener('click', () => {
       const f = Math.min(180, Math.max(1, Number(this.customFocusInput.value) || 30));
       const b = Math.min(60, Math.max(1, Number(this.customBreakInput.value) || 5));
+      const purpose = document.getElementById('custom-purpose-select')?.value === 'break' ? 'break' : 'focus';
       store.update((s) => {
         s.settings.customFocus = f;
         s.settings.customBreak = b;
+        s.settings.customPurpose = purpose;
         if (s.timer.mode === 'custom' && s.timer.status === 'idle') {
-          const mins = s.timer.phase === 'focus' ? f : b;
+          s.timer.phase = purpose === 'break' ? 'break' : 'focus';
+          const mins = purpose === 'break' ? b : f;
           s.timer.totalMs = mins * 60 * 1000;
           s.timer.remainingMs = mins * 60 * 1000;
         }
       }, 'timer');
-      showToast(`Custom timer set to ${f}m focus / ${b}m break.`);
+      showToast(
+        purpose === 'break'
+          ? `Custom Personal/Break timer set to ${b}m.`
+          : `Custom Focus timer set to ${f}m focus / ${b}m break.`
+      );
       this.render();
     });
 
@@ -118,6 +126,8 @@ export class TimerController {
     const t = store.get().timer;
     if (this.customFocusInput) this.customFocusInput.value = store.get().settings.customFocus;
     if (this.customBreakInput) this.customBreakInput.value = store.get().settings.customBreak;
+    const customPurposeEl = document.getElementById('custom-purpose-select');
+    if (customPurposeEl) customPurposeEl.value = store.get().settings.customPurpose || 'focus';
 
     if (t.status === 'running') {
       this.tick();
@@ -229,16 +239,45 @@ export class TimerController {
   }
 
   reset() {
+    // If stopping a focus session early after >= 1 minute of actual focus,
+    // record ONLY actual elapsed focus duration (completed: false so Completed Sessions stays accurate!)
+    const state = store.get();
+    const t = state.timer;
+    if (t.phase === 'focus' && (t.status === 'running' || t.status === 'paused') && t.sessionId) {
+      const now = Date.now();
+      let actualElapsedMs = 0;
+      if (t.mode === 'stopwatch') {
+        actualElapsedMs = t.status === 'running' ? Math.max(0, now - (t.startTime || now)) : (t.elapsedMs || 0);
+      } else {
+        const rem = t.status === 'running' ? Math.max(0, (t.endTime || now) - now) : (t.remainingMs || 0);
+        actualElapsedMs = Math.max(0, (t.totalMs || 0) - rem);
+      }
+      const actualMinutes = actualElapsedMs / 60000;
+      if (actualMinutes >= 1) {
+        const activeTask = state.tasks.find((task) => task.id === t.activeTaskId);
+        awardFocusSession({
+          sessionId: t.sessionId,
+          durationMinutes: actualMinutes,
+          mode: t.mode,
+          taskId: activeTask?.id,
+          taskTitle: activeTask?.title,
+          category: activeTask?.category,
+          completed: false,
+        });
+        showToast(`Recorded ${Math.round(actualMinutes * 10) / 10}m of focus time.`);
+      }
+    }
+
     store.update((s) => {
-      const t = s.timer;
-      t.status = 'idle';
-      t.endTime = null;
-      t.startTime = null;
-      t.sessionId = null;
-      const ms = this.getDurationMs(t.mode, t.phase, s.settings);
-      t.totalMs = ms;
-      t.remainingMs = ms;
-      t.elapsedMs = 0;
+      const tm = s.timer;
+      tm.status = 'idle';
+      tm.endTime = null;
+      tm.startTime = null;
+      tm.sessionId = null;
+      const ms = this.getDurationMs(tm.mode, tm.phase, s.settings);
+      tm.totalMs = ms;
+      tm.remainingMs = ms;
+      tm.elapsedMs = 0;
     }, 'timer');
 
     this.render();
@@ -376,6 +415,11 @@ export class TimerController {
       });
     }
 
+    // Pause Media When Timer Ends (if enabled by user) — pauses main music without resetting position or stopping ambience
+    if (state.settings.pauseMediaOnTimerEnd) {
+      this.onTimerEndMedia?.();
+    }
+
     // MISSION COMPLETION FIX:
     // When the active mission reaches 100% target, STOP cleanly in idle state —
     // NEVER auto-start additional focus or break sessions for a completed mission!
@@ -394,7 +438,7 @@ export class TimerController {
       if (state.settings.notificationsEnabled) {
         this.playSfx?.('mission-complete');
       }
-      this.notifyCompletion('Mission complete', reward, completedMinutes);
+      this.notifyCompletion('Mission Accomplished — Every little step matters.', reward, completedMinutes);
       this.onSessionComplete?.(reward);
       this.render();
       return;
@@ -430,11 +474,11 @@ export class TimerController {
     }
 
     if (completedPhase === 'focus') {
-      this.notifyCompletion('Focus session complete', reward, completedMinutes);
+      this.notifyCompletion('Focus Complete — Great work. Take a little rest.', reward, completedMinutes);
       this.onSessionComplete?.(reward);
     } else {
-      showToast('Break finished — ready when you are.');
-      this.sendBrowserNotification('Noctelle', 'Break finished. Ready to focus together?');
+      showToast('Break Complete — Ready to focus again?', 'info', 4800);
+      this.sendBrowserNotification('Noctelle', 'Break Complete — Ready to focus again?');
       this.emitCompanionState(store.get().mission?.status === 'completed' ? 'missionComplete' : 'idle');
     }
 

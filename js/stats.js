@@ -3,8 +3,19 @@
    ========================================================================== */
 
 import { store, todayKey } from './store.js';
-import { MILESTONES } from './rewards.js';
-import { escapeHTML } from './ui.js';
+import { MILESTONES, getCompanionById } from './rewards.js';
+import { escapeHTML, showToast } from './ui.js';
+
+function getHistoryPeriodStart(period) {
+  const now = new Date();
+  if (period === 'today') return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  if (period === 'week') {
+    const diffToMon = (now.getDay() + 6) % 7;
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate() - diffToMon).getTime();
+  }
+  if (period === 'month') return new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  return 0;
+}
 
 export class StatsController {
   constructor() {
@@ -13,14 +24,54 @@ export class StatsController {
     this.milestonesEl = document.getElementById('stats-milestones-grid');
     this.weeklyCanvas = document.getElementById('chart-weekly');
     this.catCanvas = document.getElementById('chart-categories');
+    this.historyPeriod = 'all';
+    this.showAllHistory = false;
 
+    this.bindHistoryControls();
     store.subscribe((_, topic) => {
-      if (['rewards', 'tasks', 'companion', 'settings', 'import', 'reset', '*'].includes(topic)) {
+      if (['rewards', 'tasks', 'companion', 'mission', 'settings', 'import', 'reset', '*'].includes(topic)) {
         this.render();
       }
     });
     window.addEventListener('resize', () => this.renderCharts(), { passive: true });
     this.render();
+  }
+
+  bindHistoryControls() {
+    document.getElementById('stats-history-period')?.addEventListener('change', (e) => {
+      this.historyPeriod = e.target.value || 'all';
+      this.render();
+    });
+
+    document.getElementById('btn-toggle-all-history')?.addEventListener('click', () => {
+      this.showAllHistory = !this.showAllHistory;
+      this.render();
+    });
+
+    this.historyEl?.addEventListener('click', (e) => {
+      const delBtn = e.target.closest('[data-delete-session]');
+      if (!delBtn) return;
+      const sessId = delBtn.dataset.deleteSession;
+      if (!sessId) return;
+      const ok = window.confirm('Delete this focus session from your history? Statistics and Journey totals will recalculate.');
+      if (!ok) return;
+
+      store.update((s) => {
+        const idx = (s.sessions || []).findIndex((x) => x.id === sessId);
+        if (idx === -1) return;
+        const [removed] = s.sessions.splice(idx, 1);
+        if (removed?.taskId) {
+          const task = (s.tasks || []).find((t) => t.id === removed.taskId);
+          if (task) {
+            task.actualMinutes = Math.max(0, Math.round(((task.actualMinutes || 0) - (removed.durationMinutes || 0)) * 10) / 10);
+            if (removed.completed !== false) {
+              task.completedSessions = Math.max(0, (task.completedSessions || 0) - 1);
+            }
+          }
+        }
+      }, 'rewards');
+      showToast('Session removed and statistics updated.');
+    });
   }
 
   formatHoursMins(totalMinutes) {
@@ -52,6 +103,8 @@ export class StatsController {
       goalFill.style.width = `${Math.min(100, (todayMinutes / goalMins) * 100)}%`;
     }
 
+    const completedCount = sessions.filter((x) => x.completed !== false).length;
+
     if (this.summaryEl) {
       this.summaryEl.innerHTML = `
         <div class="stat-metric">
@@ -61,7 +114,7 @@ export class StatsController {
         </div>
         <div class="stat-metric">
           <div class="stat-label">Sessions Completed</div>
-          <div class="stat-value">${sessions.length}</div>
+          <div class="stat-value">${completedCount}</div>
           <div class="stat-sub">${completedTasks} tasks completed</div>
         </div>
         <div class="stat-metric">
@@ -96,23 +149,42 @@ export class StatsController {
     }
 
     if (this.historyEl) {
-      if (!sessions.length) {
-        this.historyEl.innerHTML = `<div class="empty-state">No completed focus sessions yet. Complete your first focus session to see your history here.</div>`;
+      const startMs = getHistoryPeriodStart(this.historyPeriod);
+      const filtered = sessions.filter((x) => (x.timestamp || 0) >= startMs);
+      const visible = this.showAllHistory ? filtered : filtered.slice(0, 5);
+
+      const toggleBtn = document.getElementById('btn-toggle-all-history');
+      if (toggleBtn) {
+        if (filtered.length > 5) {
+          toggleBtn.classList.remove('hidden');
+          toggleBtn.textContent = this.showAllHistory
+            ? 'Show Latest 5'
+            : `View All History (${filtered.length})`;
+        } else {
+          toggleBtn.classList.add('hidden');
+        }
+      }
+
+      if (!visible.length) {
+        this.historyEl.innerHTML = `<div class="empty-state">No focus sessions recorded for this period yet.</div>`;
       } else {
-        this.historyEl.innerHTML = sessions
-          .slice(0, 20)
+        this.historyEl.innerHTML = visible
           .map((item) => {
             const d = new Date(item.timestamp);
             const timeLabel = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            const compLabel = item.companionId ? ` · ${escapeHTML(getCompanionById(item.companionId).name)}` : '';
             return `
               <div class="history-row">
-                <div>
+                <div style="min-width:0; flex:1;">
                   <div style="font-weight:500;">${escapeHTML(item.taskTitle || 'Focus Session')}</div>
-                  <div class="setting-desc">${escapeHTML(item.date)} · ${timeLabel} · ${escapeHTML(item.category || 'General')}</div>
+                  <div class="setting-desc">${escapeHTML(item.date)} · ${timeLabel} · ${escapeHTML(item.category || 'General')}${compLabel}</div>
                 </div>
-                <div style="text-align:right;" class="tabular-nums">
-                  <div style="font-weight:600;">${Math.round(item.durationMinutes * 10) / 10} min</div>
-                  <div class="setting-desc" style="color:var(--accent-stardust);">+${item.stardustEarned} ✦ · +${item.xpEarned} XP</div>
+                <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+                  <div style="text-align:right;" class="tabular-nums">
+                    <div style="font-weight:600;">${Math.round(item.durationMinutes * 10) / 10} min</div>
+                    <div class="setting-desc" style="color:var(--accent-stardust);">+${item.stardustEarned || 0} ✦${item.completed === false ? ' · Partial' : ''}</div>
+                  </div>
+                  <button class="task-action-btn" data-delete-session="${escapeHTML(item.id)}" title="Delete session" aria-label="Delete session">✕</button>
                 </div>
               </div>
             `;
