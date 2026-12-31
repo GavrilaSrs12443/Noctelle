@@ -2,6 +2,21 @@
 
 All notable changes to **Noctelle** are documented in this file.
 
+## [v0.9.1] — The Stability Update (2026-12-31)
+
+### Audio Balancing
+- Balanced Ambience output volume against Music by routing ambient channels through a native Web Audio API `GainNode` makeup-gain bus (`rain`, `ocean`, `night-forest`, and `fireplace`) with multi-layer headroom scaling and a soft-knee `DynamicsCompressorNode` limiter.
+- Preserved original MP3 files, seamless crossfade looping, 0% full mute, independent channel sliders, and unchanged Music / YouTube / Chime levels.
+
+### Focus Session Selector & Responsive Stability
+- Refactored the Focus Session mode selector (`#timer-expanded-panel`) into a top-level portal outside `#timer-widget` so opening or closing it never clips against parent boundaries or alters timer panel dimensions (`0px` horizontal and vertical layout shift).
+- Preserved the viewport-aware floating dropdown on desktop, laptop, and tablet while switching to a compact bottom sheet / modal with scrim on smartphone portrait and short landscape viewports.
+- Added dismissal via preset selection, close button, scrim/outside click, and `Escape` key while keeping active focus timers running uninterrupted.
+- Refined responsive layout rules using both viewport width and viewport height to prevent overlap between the Focus Session panel, Music Player dock, and bottom navigation across tested desktop, laptop, tablet, and smartphone viewports.
+
+### Documentation
+- Simplified the `README.md` header to a minimal two-badge layout (`Version` and `Status`).
+
 ## [v0.9.0] — The Sanctuary Update (Pre-release / In Development)
 
 ### Brand Identity & Documentation

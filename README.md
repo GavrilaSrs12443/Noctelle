@@ -5,7 +5,7 @@
 
   *A cozy virtual study sanctuary with animated companions, focus timers, ambient rooms, and mindful audio.*
 
-  ![Version](https://img.shields.io/badge/Version-v0.9.0-C8C0FF?style=flat-square&labelColor=151528)
+  ![Version](https://img.shields.io/badge/Version-v0.9.1-C8C0FF?style=flat-square&labelColor=151528)
   ![Status](https://img.shields.io/badge/Status-In%20Development-F4D99A?style=flat-square&labelColor=151528)
 
   <br />
@@ -168,16 +168,16 @@ Then open `http://localhost:4173/` in your browser.
 
 ## Version & Development Status
 
-- **Current Version:** `v0.9.0`
-- **Update Name:** *The Sanctuary Update*
-- **Development Status:** `Pre-release / In Development`
+- **Current Version:** `v0.9.1`
+- **Update Name:** *The Stability Update*
+- **Development Status:** `In Development`
 
-> Noctelle is currently in active pre-release development and has not yet been publicly released or deployed.
+> Noctelle is currently in active development. Desktop and laptop browsers are the primary target platforms, with secondary tablet compatibility and basic smartphone support.
 
-**Highlights in `v0.9.0` (*The Sanctuary Update*):**
-- Introduced official Noctelle brand identity (logo, favicons, app icons, opening splash, and **About Noctelle** in Settings).
-- Simplified the Music Library by removing Spotify Embed integration and focusing on Noctelle Originals, Favorites, Local Music, YouTube, and Ambience.
-- Integrated 10 free high-resolution rooms, 8 full-resolution animated companions with lazy/smart sprite preloading, **My Journey** (Bond Levels & Memory Collection), **Pause Media When Timer Ends**, and manageable session history.
+**Highlights in `v0.9.1` (*The Stability Update*):**
+- Balanced Ambience loudness against Music using a native Web Audio API makeup-gain bus with a protective soft limiter while preserving original audio files and seamless looping.
+- Refactored the Focus Session mode selector into a top-level floating dropdown on desktop/tablet and a compact bottom sheet on smartphones & short landscape screens, preventing parent clipping, layout shift, and UI overlap.
+- Improved responsive layout rules across desktop, laptop, tablet portrait/landscape, and basic smartphone portrait/landscape viewports.
 
 See [CHANGELOG.md](CHANGELOG.md) for full version notes.
 

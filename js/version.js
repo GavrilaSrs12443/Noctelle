@@ -5,9 +5,9 @@
 export const APP_META = {
   name: 'Noctelle',
   tagline: 'Focus together. Rest together.',
-  version: 'v0.9.0',
-  updateName: 'The Sanctuary Update',
-  status: 'Pre-release / In Development',
+  version: 'v0.9.1',
+  updateName: 'The Stability Update',
+  status: 'In Development',
   repoUrl: 'https://github.com/GavrilaSrs12443/Noctelle',
   repoLabel: 'GavrilaSrs12443/Noctelle',
   description:
