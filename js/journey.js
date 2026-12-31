@@ -42,7 +42,7 @@ const SPECIES_ACCENTS = {
   'blossom-shiba': '#ED9FB9',
 };
 
-function formatDurationHuman(totalMinutes) {
+export function formatDurationHuman(totalMinutes) {
   const mins = Math.max(0, Math.round(totalMinutes));
   if (mins < 60) return `${mins}m`;
   const h = Math.floor(mins / 60);
@@ -202,10 +202,6 @@ export class JourneyController {
     const activeCompId = normalizeCompanionId(s.companion.activeId);
     const viewedComp = getCompanionById(this.viewedCompanionId);
     const accent = SPECIES_ACCENTS[viewedComp.id] || '#9B8AE6';
-
-    // Update Stardust counter in My Journey header
-    const dustEl = document.getElementById('journey-stardust');
-    if (dustEl) dustEl.textContent = String(s.rewards?.stardust ?? 0);
 
     // 1. Companion Selector (8 thumbnails, lazy-loaded, viewing does NOT change active mission companion)
     const selectorEl = document.getElementById('journey-companion-selector');

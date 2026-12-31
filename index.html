@@ -90,10 +90,6 @@
       </div>
 
       <div class="topbar-actions">
-        <button id="stardust-pill-btn" class="stardust-pill" title="Stardust balance — open My Journey" aria-label="Stardust balance">
-          <span aria-hidden="true">✦</span>
-          <span id="header-stardust" class="tabular-nums">0</span>
-        </button>
         <button id="btn-cycle-theme" class="icon-btn" title="Switch Theme: Dark / Light" aria-label="Switch theme mode">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
         </button>
@@ -434,13 +430,9 @@
         <!-- ==================== PANEL: MY JOURNEY ==================== -->
         <section id="view-journey" class="view-section" aria-label="My Journey">
           <div class="journey-stack">
-            <!-- Top Stardust Balance & Companion Selector -->
+            <!-- Companion Selector -->
             <div class="journey-top-row">
               <div id="journey-companion-selector" class="journey-comp-selector" role="group" aria-label="Select companion journey"></div>
-              <div class="stardust-pill journey-stardust-pill" title="Current Stardust balance" style="cursor:default;">
-                <span aria-hidden="true">✦</span>
-                <span id="journey-stardust" class="tabular-nums">0</span>
-              </div>
             </div>
 
             <!-- Companion Hero Profile -->
@@ -532,7 +524,7 @@
                 </div>
               </div>
               <div class="setting-row">
-                <div><div class="setting-title">Daily Focus Goal (min)</div><div class="setting-desc">One-time +5 Stardust bonus daily</div></div>
+                <div><div class="setting-title">Daily Focus Goal (min)</div><div class="setting-desc">Your gentle daily focus target</div></div>
                 <input id="set-daily-goal" class="input" type="number" min="15" max="480" style="width:76px; text-align:center;" aria-label="Daily focus goal minutes" />
               </div>
               <div class="setting-row">
@@ -766,12 +758,21 @@
       <p id="celebration-sub" class="celebration-sub">Well done — take a peaceful breather together.</p>
       <div class="celebration-rewards">
         <div class="reward-chip">
-          <div id="celebration-stardust" class="reward-chip-val tabular-nums">+0 ✦</div>
-          <div class="reward-chip-label">Stardust Earned</div>
+          <div id="celebration-time-together" class="reward-chip-val tabular-nums">+0m</div>
+          <div class="reward-chip-label">Time Together</div>
         </div>
         <div class="reward-chip">
-          <div id="celebration-xp" class="reward-chip-val tabular-nums" style="color:var(--accent-moonlight);">0%</div>
-          <div class="reward-chip-label">Mission Progress</div>
+          <div id="celebration-secondary-val" class="reward-chip-val tabular-nums" style="color:var(--accent-moonlight);">Lv. 1</div>
+          <div id="celebration-secondary-label" class="reward-chip-label">Bond Level</div>
+        </div>
+      </div>
+      <div id="celebration-bond-box" class="celebration-bond-box">
+        <div class="celebration-bond-meta">
+          <span id="celebration-bond-total" class="tabular-nums">0m together</span>
+          <span id="celebration-bond-next" class="tabular-nums">2h to Familiar Friend</span>
+        </div>
+        <div class="journey-progress-track" aria-hidden="true">
+          <div id="celebration-bond-fill" class="journey-progress-fill" style="width:0%;"></div>
         </div>
       </div>
       <div id="celebration-milestone" class="celebration-milestone hidden"></div>

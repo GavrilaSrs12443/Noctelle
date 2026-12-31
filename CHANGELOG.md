@@ -4,6 +4,11 @@ All notable changes to **Noctelle** are documented in this file.
 
 ## [Unreleased]
 
+### Progression & Session Complete Refinement
+- Removed the Stardust virtual currency from the UI (header, My Journey, Statistics, Session History, Settings, and completion notifications) and disabled Stardust generation for new and existing users.
+- Retained legacy Stardust fields as inactive data in `localStorage` so existing user progress and older JSON backups remain fully compatible without data loss.
+- Refined the **Session Complete** modal to display **Time Together**, **Bond Level** (for normal focus sessions) or **Mission Progress** (during an active Focus Mission), a compact **Bond Progress bar**, and gentle **Bond Level-Up / Milestone Unlocked / Daily Focus Goal** acknowledgments.
+
 ### Rooms
 - Added **Emerald Citadel** (`emerald-citadel`, Fantasy category, free) as the 11th sanctuary room in the Room Library with original `background.webp`, `thumbnail.webp`, and floor-mapped `scene.json`.
 

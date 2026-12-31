@@ -3,7 +3,8 @@
    ========================================================================== */
 
 import { store, todayKey } from './store.js';
-import { MILESTONES, getCompanionById } from './rewards.js';
+import { MILESTONES, getCompanionById, normalizeCompanionId } from './rewards.js';
+import { computeBondInfo } from './journey.js';
 import { escapeHTML, showToast } from './ui.js';
 
 function getHistoryPeriodStart(period) {
@@ -105,6 +106,13 @@ export class StatsController {
 
     const completedCount = sessions.filter((x) => x.completed !== false).length;
 
+    const activeCompId = normalizeCompanionId(s.companion?.activeId);
+    const activeComp = getCompanionById(activeCompId);
+    const activeCompMins = sessions
+      .filter((x) => x.companionId && normalizeCompanionId(x.companionId) === activeCompId)
+      .reduce((acc, x) => acc + Math.max(0, x.durationMinutes || 0), 0);
+    const activeBond = computeBondInfo(activeCompMins);
+
     if (this.summaryEl) {
       this.summaryEl.innerHTML = `
         <div class="stat-metric">
@@ -118,9 +126,9 @@ export class StatsController {
           <div class="stat-sub">${completedTasks} tasks completed</div>
         </div>
         <div class="stat-metric">
-          <div class="stat-label">Stardust Earned</div>
-          <div class="stat-value" style="color:var(--accent-stardust);">✦ ${s.rewards.totalStardustEarned}</div>
-          <div class="stat-sub">Balance: ${s.rewards.stardust} ✦</div>
+          <div class="stat-label">Companion Bond</div>
+          <div class="stat-value" style="color:var(--accent-stardust);">Lv. ${activeBond.level}</div>
+          <div class="stat-sub">${escapeHTML(activeComp.name)} · ${escapeHTML(activeBond.status)}</div>
         </div>
         <div class="stat-metric">
           <div class="stat-label">Missions Completed</div>
@@ -131,7 +139,7 @@ export class StatsController {
     }
 
     if (this.milestonesEl) {
-      const unlocked = s.rewards.unlockedMilestones || [];
+      const unlocked = s.rewards?.unlockedMilestones || [];
       this.milestonesEl.innerHTML = MILESTONES.map((m) => {
         const isDone = unlocked.includes(m.id) || m.check(s);
         return `
@@ -182,7 +190,7 @@ export class StatsController {
                 <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
                   <div style="text-align:right;" class="tabular-nums">
                     <div style="font-weight:600;">${Math.round(item.durationMinutes * 10) / 10} min</div>
-                    <div class="setting-desc" style="color:var(--accent-stardust);">+${item.stardustEarned || 0} ✦${item.completed === false ? ' · Partial' : ''}</div>
+                    ${item.completed === false ? '<div class="setting-desc">Partial</div>' : ''}
                   </div>
                   <button class="task-action-btn" data-delete-session="${escapeHTML(item.id)}" title="Delete session" aria-label="Delete session">✕</button>
                 </div>

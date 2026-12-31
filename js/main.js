@@ -10,8 +10,8 @@ import { SanctuaryRoomEngine } from './room.js';
 import { TimerController } from './timer.js';
 import { TasksController } from './tasks.js';
 import { CompanionEngine } from './companion.js';
-import { CollectionController, COMPANIONS, getCompanionById } from './rewards.js';
-import { JourneyController } from './journey.js';
+import { COMPANIONS, getCompanionById } from './rewards.js';
+import { JourneyController, computeBondInfo, formatDurationHuman } from './journey.js';
 import { AudioEngine } from './audio.js';
 import { StatsController } from './stats.js';
 import { getItemSVG } from './illustrations.js';
@@ -42,7 +42,6 @@ class NoctelleApp {
     this.activeView = 'focus';
     this.atmosphere = new AtmosphereEngine(document.getElementById('atmosphere-canvas'));
     this.audio = new AudioEngine();
-    this.collection = new CollectionController();
     this.journey = new JourneyController();
     this.stats = new StatsController();
 
@@ -157,10 +156,6 @@ class NoctelleApp {
 
     document.getElementById('btn-close-drawer')?.addEventListener('click', () => {
       this.switchView('focus');
-    });
-
-    document.getElementById('stardust-pill-btn')?.addEventListener('click', () => {
-      this.switchView('journey');
     });
 
     document.getElementById('btn-open-mixer')?.addEventListener('click', () => openPopover('popover-mixer'));
@@ -578,44 +573,83 @@ class NoctelleApp {
     if (!overlay) return;
     const state = store.get();
     const m = state.mission;
+    const comp = getCompanionById(reward?.companionId || state.companion.activeId);
+
     const artEl = document.getElementById('celebration-art');
     const titleEl = document.getElementById('celebration-title');
     const subEl = document.getElementById('celebration-sub');
-    const dustEl = document.getElementById('celebration-stardust');
-    const xpEl = document.getElementById('celebration-xp');
+    const timeEl = document.getElementById('celebration-time-together');
+    const secValEl = document.getElementById('celebration-secondary-val');
+    const secLabelEl = document.getElementById('celebration-secondary-label');
+    const bondTotalEl = document.getElementById('celebration-bond-total');
+    const bondNextEl = document.getElementById('celebration-bond-next');
+    const bondFillEl = document.getElementById('celebration-bond-fill');
     const msEl = document.getElementById('celebration-milestone');
 
-    const comp = getCompanionById(state.companion.activeId);
     if (artEl) {
       artEl.innerHTML = `<img src="./${escapeHTML(comp.preview)}" alt="${escapeHTML(comp.name)}" style="width:100%; height:100%; object-fit:contain;" />`;
     }
-    const totalDust = (reward?.stardustEarned || 0) + (reward?.dailyBonus || 0);
-    const mins = reward?.durationMinutes ? `${Math.round(reward.durationMinutes * 10) / 10} min` : 'Focus';
 
-    if (titleEl) titleEl.textContent = reward?.missionCompleted ? 'Mission Complete!' : 'Session Complete';
+    const sessionMins = reward?.durationMinutes ? Math.round(reward.durationMinutes * 10) / 10 : 0;
+    const minsLabel = sessionMins >= 60 ? formatDurationHuman(sessionMins) : `${sessionMins}m`;
+
+    // Calculate cumulative Bond Level using exact Journey Bond thresholds
+    const prevMins = reward?.prevCompanionMinutes ?? 0;
+    const nextMins = reward?.nextCompanionMinutes ?? prevMins;
+    const prevBond = computeBondInfo(prevMins);
+    const nextBond = computeBondInfo(nextMins);
+    const leveledUp = nextBond.level > prevBond.level;
+
+    if (titleEl) titleEl.textContent = reward?.missionCompleted ? 'Mission Accomplished' : 'Session Complete';
     if (subEl) {
       subEl.textContent = reward?.missionCompleted
-        ? `"${m.name}" finished (${m.focusedMinutes}/${m.targetMinutes}m)! Free-roam playground mode is now active.`
-        : `${mins} completed with ${state.companion.name}. Time to rest and play together.`;
-    }
-    if (dustEl) dustEl.textContent = `+${totalDust} ✦`;
-    if (xpEl) {
-      const pct = m?.targetMinutes > 0 && m.status !== 'idle'
-        ? Math.min(100, Math.round(((m.focusedMinutes || 0) / m.targetMinutes) * 100))
-        : 0;
-      xpEl.textContent = m?.status !== 'idle' ? `${pct}%` : '—';
+        ? `"${m.name}" finished (${m.focusedMinutes}/${m.targetMinutes}m)! Free-roam mode is now active.`
+        : `${minsLabel} of focus with ${state.companion.name || comp.name}. Take a peaceful rest together.`;
     }
 
+    // Card 1: Time Together
+    if (timeEl) timeEl.textContent = `+${minsLabel}`;
+
+    // Card 2: Mission Progress (when mission active/completed) OR Bond Level (normal focus session)
+    const hasMission = Boolean(m && m.status !== 'idle' && m.targetMinutes > 0);
+    if (hasMission) {
+      const pct = Math.min(100, Math.round(((m.focusedMinutes || 0) / m.targetMinutes) * 100));
+      if (secValEl) secValEl.textContent = `${m.status === 'completed' ? 100 : pct}%`;
+      if (secLabelEl) secLabelEl.textContent = 'Mission Progress';
+    } else {
+      if (secValEl) secValEl.textContent = `Lv. ${nextBond.level}`;
+      if (secLabelEl) secLabelEl.textContent = nextBond.status;
+    }
+
+    // Compact Bond Progress Bar
+    if (bondTotalEl) bondTotalEl.textContent = `${formatDurationHuman(nextMins)} together`;
+    if (bondNextEl) {
+      bondNextEl.textContent = nextBond.isMax
+        ? 'Highest Bond Reached'
+        : `${formatDurationHuman(nextBond.remainingMinutes)} to ${nextBond.nextStatus}`;
+    }
+    if (bondFillEl) bondFillEl.style.width = `${nextBond.progressPct}%`;
+
+    // Gentle Acknowledgment Banner (Bond Level Up / Mission Accomplished / Newly Unlocked Milestone / Daily Goal)
     if (msEl) {
       const unlocked = reward?.newMilestones || [];
       if (reward?.missionCompleted) {
         msEl.textContent = `✦ Mission Accomplished: ${m.name} — Companion unlocked & free-roaming!`;
         msEl.classList.remove('hidden');
+        if (unlocked.length > 0) {
+          showToast(`✦ Milestone Unlocked: ${unlocked.map((x) => x.title).join(', ')}`, 'reward', 5200);
+        }
+      } else if (leveledUp) {
+        msEl.textContent = `✦ Bond Level Up! Lv. ${nextBond.level} · ${nextBond.status} with ${comp.name}`;
+        msEl.classList.remove('hidden');
+        if (unlocked.length > 0) {
+          showToast(`✦ Milestone Unlocked: ${unlocked.map((x) => x.title).join(', ')}`, 'reward', 5200);
+        }
       } else if (unlocked.length > 0) {
         msEl.textContent = `✦ Milestone Unlocked: ${unlocked.map((x) => x.title).join(', ')}`;
         msEl.classList.remove('hidden');
-      } else if (reward?.dailyBonus > 0) {
-        msEl.textContent = `✦ Daily Focus Goal Reached! (+${reward.dailyBonus} bonus Stardust)`;
+      } else if (reward?.dailyGoalReached) {
+        msEl.textContent = '✦ Daily Focus Goal Reached! Every little step matters.';
         msEl.classList.remove('hidden');
       } else {
         msEl.classList.add('hidden');
@@ -715,7 +749,7 @@ class NoctelleApp {
     document.getElementById('btn-reset-data')?.addEventListener('click', () => {
       const wantBackup = window.confirm('Would you like to export a JSON backup before resetting all local data? Click OK to export first, or Cancel to skip backup.');
       if (wantBackup) exportBackupFile();
-      if (!window.confirm('Permanently reset all local Noctelle data (tasks, history, Journey, Stardust, companion)?')) return;
+      if (!window.confirm('Permanently reset all local Noctelle data (tasks, history, Journey, companion)?')) return;
       store.resetAll();
       this.timer.hydrate();
       this.audio.clearAllAmbience();

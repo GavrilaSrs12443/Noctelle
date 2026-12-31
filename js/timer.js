@@ -4,7 +4,7 @@
    ========================================================================== */
 
 import { store, uid } from './store.js';
-import { awardFocusSession } from './rewards.js';
+import { recordFocusSession } from './rewards.js';
 import { showToast } from './ui.js';
 
 export function formatTime(ms) {
@@ -255,7 +255,7 @@ export class TimerController {
       const actualMinutes = actualElapsedMs / 60000;
       if (actualMinutes >= 1) {
         const activeTask = state.tasks.find((task) => task.id === t.activeTaskId);
-        awardFocusSession({
+        recordFocusSession({
           sessionId: t.sessionId,
           durationMinutes: actualMinutes,
           mode: t.mode,
@@ -347,7 +347,7 @@ export class TimerController {
 
     const sessionId = t.sessionId || uid('sess');
     const activeTask = state.tasks.find((task) => task.id === t.activeTaskId);
-    const reward = awardFocusSession({
+    const reward = recordFocusSession({
       sessionId,
       durationMinutes: minutes,
       mode: 'stopwatch',
@@ -405,7 +405,7 @@ export class TimerController {
 
     let reward = null;
     if (completedPhase === 'focus' && sessionId) {
-      reward = awardFocusSession({
+      reward = recordFocusSession({
         sessionId,
         durationMinutes: completedMinutes,
         mode: completedMode,
@@ -495,10 +495,8 @@ export class TimerController {
     const minsLabel = Math.round(minutes * 10) / 10;
     let msg = `${title} (${minsLabel}m)`;
     if (reward) {
-      const totalDust = reward.stardustEarned + reward.dailyBonus;
-      if (totalDust > 0) msg += ` · +${totalDust} ✦ Stardust`;
-      if (reward.missionCompleted) msg += ` · Mission Complete!`;
-      else if (reward.dailyBonus > 0) msg += ' (Daily Goal Bonus!)';
+      if (reward.missionCompleted) msg += ' · Mission Complete!';
+      else if (reward.dailyGoalReached) msg += ' · Daily Focus Goal Reached!';
     }
     showToast(msg, 'reward', 4800);
     this.sendBrowserNotification('Noctelle', msg);

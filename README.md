@@ -50,9 +50,8 @@ More than a simple Pomodoro timer, Noctelle is designed as a calm daily space wh
 - **Task Management** — Create, edit, filter, sort, prioritize, and pin tasks directly to your timer, automatically recording actual focus minutes and completed sessions.
 - **Room Library** — 11 free high-resolution sanctuary rooms across 5 categories (`Cozy`, `Fantasy`, `Nature`, `Celestial`, `Adventure`) with live preview, Apply, subtle atmospheric animations, and room lighting presets.
 - **Companion Sanctuary** — Choose from 8 animated companions, rename them, interact (`Pet`, `Play Together`, `Call`, `Rest Together`, `Greet`, `Use Toy`, `Give Treat`), and manage your **Owned Gear**.
-- **My Journey** — Personal companion bond & memory log tracking individual **Bond Levels** (Lv. 1 *New Friend* to Lv. 6 *Forever Friend*), period metrics (`Today`, `This Week`, `This Month`, `All Time`), nearest milestone, and dated **Memory Collection**.
-- **Statistics & Milestones** — Weekly focus bar chart, category breakdown, gentle milestones, and manageable **Recent Session History** with period filtering, *View All*, and confirmed individual deletion.
-- **Stardust System** — Earn Stardust from completed focus sessions and daily focus goals, preserved alongside your owned sanctuary gear.
+- **My Journey** — Personal companion bond & memory log tracking individual **Bond Levels** (Lv. 1 *New Friend* to Lv. 6 *Forever Friend*), period metrics (`Today`, `This Week`, `This Month`, `All Time`), nearest milestone, and dated **Memory Collection**—all powered purely by your actual focus time together.
+- **Statistics & Milestones** — Weekly focus bar chart, category breakdown, gentle productivity milestones, and manageable **Recent Session History** with period filtering, *View All*, and confirmed individual deletion.
 - **Music Library & Ambient Mixer** — Unified single-source audio manager supporting **Noctelle Originals**, **Favorites**, **Local Music**, **YouTube** (official IFrame Player API), independent **Ambience** channels (`Rain`, `Fireplace`, `Ocean Waves`, `Night Forest`), independent **Master / Music / Ambience / SFX** volume controls, completion chime ducking, and **Pause Media When Timer Ends**.
 - **Appearance, Performance & Local Backup** — Independent **Dark** and **Light** UI themes, **Reduced Motion**, **Performance Mode**, browser & in-app completion notifications, and JSON backup export/import.
 
@@ -168,7 +167,7 @@ Then open `http://localhost:4173/` in your browser.
 
 ## Privacy & Data Storage
 
-- All user data—including tasks, focus session history, My Journey progress, companion name, Stardust balance, owned gear, selected room, theme, and audio preferences—is stored locally in your browser's `localStorage`.
+- All user data—including tasks, focus session history, My Journey progress, companion name, owned gear, selected room, theme, and audio preferences—is stored locally in your browser's `localStorage`.
 - Noctelle does not require an account, login, or backend database.
 - You can export a full JSON snapshot of your data or restore a previous backup anytime under **Settings → Local Backup & Data**.
 - Loading YouTube videos or Google Fonts connects directly to those respective third-party services according to their policies.

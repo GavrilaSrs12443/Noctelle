@@ -1,6 +1,6 @@
 /* ==========================================================================
    Noctelle — Persistent Local Store (Mission-Based Focus Companion)
-   Persists active mission, companion lock, timer, tasks, Stardust & room
+   Persists active mission, companion lock, timer, tasks, Journey & room
    ========================================================================== */
 
 const STORAGE_KEY = 'noctelle_state_v1';
@@ -101,8 +101,9 @@ export const DEFAULT_STATE = {
   },
 
   rewards: {
-    stardust: 10,
-    totalStardustEarned: 10,
+    // Legacy Stardust fields kept inactive at 0 for backward-compatible backups/migrations
+    stardust: 0,
+    totalStardustEarned: 0,
     dailyBonusDates: [],
     ownedItems: ['bed_cloud', 'toy_yarn', 'decor_lantern'],
     unlockedMilestones: [],
@@ -214,6 +215,20 @@ function normalizeMissionState(state) {
     });
   } else {
     state.missionHistory = [];
+  }
+
+  // Ensure milestone & gear containers exist even if legacy rewards/Stardust fields are missing
+  if (!state.rewards || typeof state.rewards !== 'object') {
+    state.rewards = structuredClone(DEFAULT_STATE.rewards);
+  }
+  if (!Array.isArray(state.rewards.unlockedMilestones)) {
+    state.rewards.unlockedMilestones = [];
+  }
+  if (!Array.isArray(state.rewards.dailyBonusDates)) {
+    state.rewards.dailyBonusDates = [];
+  }
+  if (!Array.isArray(state.rewards.ownedItems)) {
+    state.rewards.ownedItems = ['bed_cloud', 'toy_yarn', 'decor_lantern'];
   }
 
   // Enforce companion lock across page refresh if a mission is active
