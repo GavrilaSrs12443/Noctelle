@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "emerald-citadel",
+  "coordinateSpace": "normalizedArtwork",
+  "artworkSize": {"width":1672,"height":941},
+  "focalPoint":{"x":0.5,"y":0.53},
+  "mobileFocalPoint":{"x":0.5,"y":0.67},
+  "spriteHeightRatio":0.18,
+  "restingAnchor":{"x":0.50,"y":0.84},
+  "walkablePolygon":[{"x":0.30,"y":0.79},{"x":0.72,"y":0.79},{"x":0.80,"y":0.94},{"x":0.22,"y":0.94}],
+  "walkWaypoints":[{"x":0.5,"y":0.84},{"x":0.35,"y":0.87},{"x":0.5,"y":0.92},{"x":0.68,"y":0.87},{"x":0.5,"y":0.84}],
+  "playZone":{"center":{"x":0.5,"y":0.86},"radiusX":0.095,"radiusY":0.039},
+  "animationHints":[],
+  "notes":"Provisional anchors on the open carpet; validate placement, scale, crop and walk boundaries locally. Background is static."
+}
