@@ -183,8 +183,28 @@ See [CHANGELOG.md](CHANGELOG.md) for full version notes.
 
 ---
 
+## About the Creator
+
+Made with care by gvrl 𐔌՞ ܸ.ˬ.ܸ՞𐦯 (*Personal Project · 2026*)
+
+Noctelle is a personal project exploring productivity, cozy digital experiences, software quality assurance, and AI-assisted development—crafted as a calm everyday study companion.
+
+---
+
 ## Credits
 
 - **Noctelle Brand Assets, Room Expansion Pack V1, Companion Sprite Packs & Noctelle Originals Audio Pack V1:** Project-specific assets provided in this repository (`assets/branding/`, `assets/room/`, `assets/companion/`, `assets/audio/`).
 - **Third-Party Services & Fonts:** YouTube IFrame Player API (Google), Google Fonts (*Outfit*, *Plus Jakarta Sans*).
 - **Development Assistance:** Built iteratively with GitHub and Google Antigravity.
+
+---
+
+<div align="center">
+
+### *gvrl 𐔌՞ ܸ.ˬ.ܸ՞𐦯*
+
+*Crafted with care.*
+
+Noctelle · Personal Project · 2026
+
+</div>
