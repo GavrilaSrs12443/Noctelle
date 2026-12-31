@@ -5,10 +5,8 @@
 
   *A cozy virtual study sanctuary with animated companions, focus timers, ambient rooms, and mindful audio.*
 
-  ![Version](https://img.shields.io/badge/Version-v0.9.0-514773?style=flat-square&labelColor=151528)
-  ![Update](https://img.shields.io/badge/Update-The%20Sanctuary%20Update-C8C0FF?style=flat-square&labelColor=151528)
-  ![Status](https://img.shields.io/badge/Status-Pre--release%20%2F%20In%20Development-F4D99A?style=flat-square&labelColor=151528)
-  ![Stack](https://img.shields.io/badge/Built%20with-HTML5%20%C2%B7%20CSS3%20%C2%B7%20Vanilla%20JS-E9E7FA?style=flat-square&labelColor=151528)
+  ![Version](https://img.shields.io/badge/Version-v0.9.0-C8C0FF?style=flat-square&labelColor=151528)
+  ![Status](https://img.shields.io/badge/Status-In%20Development-F4D99A?style=flat-square&labelColor=151528)
 
   <br />
 
