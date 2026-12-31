@@ -107,28 +107,125 @@ function formatTrackTime(sec) {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-/* Dual-HTMLAudioElement Crossfade Loop Channel for seamless ambient MP3 playback */
+/* Measured per-source makeup gain (via Web Audio RMS/Peak audit):
+   Music tracks average -24.4 dBFS RMS, whereas Ambience MP3s are mastered
+   at -31.4 dBFS (rain/ocean/night-forest) and -37.9 dBFS (fireplace).
+   Routing Ambience through a shared Web Audio Gain + Soft Limiter bus
+   applies clean makeup gain (>1.0) without modifying original MP3 files
+   or clipping when multiple layers play together. */
+const AMBIENCE_MAKEUP_GAIN = {
+  rain: 2.8,           // +8.9 dB (peak -10.96 -> -2.0 dBFS)
+  ocean: 2.8,          // +8.9 dB (peak -11.74 -> -2.8 dBFS)
+  'night-forest': 2.8, // +8.9 dB (peak -10.62 -> -1.7 dBFS)
+  fireplace: 4.2,      // +12.5 dB (brings -37.9 dBFS body up; bus limiter tames crackle peaks)
+};
+
+/* Shared Web Audio Ambience Bus with Soft Limiter (zero dependencies) */
+class AmbienceAudioBus {
+  constructor() {
+    this.ctx = null;
+    this.limiter = null;
+  }
+
+  ensureContext() {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      return this.ctx;
+    }
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    try {
+      this.ctx = new AudioCtx();
+      this.limiter = this.ctx.createDynamicsCompressor();
+      // Transparent soft-knee protective limiter to prevent clipping on crackles or multi-layer stacks
+      this.limiter.threshold.value = -5;
+      this.limiter.knee.value = 12;
+      this.limiter.ratio.value = 10;
+      this.limiter.attack.value = 0.003;
+      this.limiter.release.value = 0.14;
+      this.limiter.connect(this.ctx.destination);
+      return this.ctx;
+    } catch {
+      return null;
+    }
+  }
+}
+
+/* Dual-HTMLAudioElement Crossfade Loop Channel routed through Web Audio Gain + Limiter */
 class CrossfadeAmbientChannel {
-  constructor(src) {
+  constructor(src, bus, makeupGain = 2.8) {
     this.src = src;
+    this.bus = bus;
+    this.makeupGain = makeupGain;
     this.a = new Audio(src);
     this.b = new Audio(src);
     this.a.preload = 'none';
     this.b.preload = 'none';
+    this.a.crossOrigin = 'anonymous';
+    this.b.crossOrigin = 'anonymous';
+
+    this.gainA = null;
+    this.gainB = null;
+    this.webAudioConnected = false;
+
     this.active = this.a;
     this.standby = this.b;
     this.targetVol = 0;
     this.channelMaster = 0.85;
+    this.headroom = 1;
     this.running = false;
     this.crossfading = false;
     this.timerId = null;
     this.fadeId = null;
   }
 
-  setVolume(channelVol, channelMaster, allowStart = true) {
+  ensureWebAudioGraph() {
+    if (this.webAudioConnected || !this.bus) return this.webAudioConnected;
+    const ctx = this.bus.ensureContext();
+    if (!ctx || !this.bus.limiter) return false;
+    try {
+      const srcA = ctx.createMediaElementSource(this.a);
+      const srcB = ctx.createMediaElementSource(this.b);
+      this.gainA = ctx.createGain();
+      this.gainB = ctx.createGain();
+      this.gainA.gain.value = 0;
+      this.gainB.gain.value = 0;
+      srcA.connect(this.gainA).connect(this.bus.limiter);
+      srcB.connect(this.gainB).connect(this.bus.limiter);
+      this.a.volume = 1;
+      this.b.volume = 1;
+      this.webAudioConnected = true;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  setDeckGain(deck, value) {
+    const clean = Math.max(0, value);
+    if (this.webAudioConnected && this.bus?.ctx) {
+      const node = deck === this.a ? this.gainA : this.gainB;
+      if (node) {
+        const now = this.bus.ctx.currentTime;
+        node.gain.setTargetAtTime(clean, now, 0.02);
+        return;
+      }
+    }
+    deck.volume = Math.min(1, clean);
+  }
+
+  computeEffectiveGain() {
+    if (this.targetVol <= 0.002 || this.channelMaster <= 0.002) return 0;
+    return Math.max(0, this.targetVol * this.channelMaster * this.makeupGain * this.headroom);
+  }
+
+  setVolume(channelVol, channelMaster, allowStart = true, headroom = 1) {
     this.targetVol = Math.max(0, Math.min(1, channelVol));
     this.channelMaster = Math.max(0, Math.min(1, channelMaster));
-    const effective = this.targetVol * this.channelMaster;
+    this.headroom = Math.max(0.5, Math.min(1, headroom));
+    const effective = this.computeEffectiveGain();
 
     if (effective <= 0.002) {
       this.stop();
@@ -137,13 +234,18 @@ class CrossfadeAmbientChannel {
 
     if (!this.running) {
       if (!allowStart) return; // Never autoplay on page refresh!
+      this.ensureWebAudioGraph();
+      if (this.bus?.ctx?.state === 'suspended') {
+        this.bus.ctx.resume().catch(() => {});
+      }
       this.running = true;
       this.active.currentTime = 0;
-      this.active.volume = effective;
+      this.setDeckGain(this.standby, 0);
+      this.setDeckGain(this.active, effective);
       this.active.play().catch(() => {});
       this.startCrossfadeWatch();
     } else if (!this.crossfading) {
-      this.active.volume = effective;
+      this.setDeckGain(this.active, effective);
     }
   }
 
@@ -164,7 +266,7 @@ class CrossfadeAmbientChannel {
     const outgoing = this.active;
     const incoming = this.standby;
     incoming.currentTime = 0;
-    incoming.volume = 0.001;
+    this.setDeckGain(incoming, 0.001);
     incoming.play().catch(() => {});
 
     const steps = 16;
@@ -173,14 +275,15 @@ class CrossfadeAmbientChannel {
     this.fadeId = window.setInterval(() => {
       step += 1;
       const frac = Math.min(1, step / steps);
-      const effective = this.targetVol * this.channelMaster;
-      outgoing.volume = Math.max(0, effective * (1 - frac));
-      incoming.volume = Math.min(1, effective * frac);
+      const effective = this.computeEffectiveGain();
+      this.setDeckGain(outgoing, Math.max(0, effective * (1 - frac)));
+      this.setDeckGain(incoming, Math.max(0, effective * frac));
       if (frac >= 1 || !this.running) {
         clearInterval(this.fadeId);
         this.fadeId = null;
         outgoing.pause();
         outgoing.currentTime = 0;
+        this.setDeckGain(outgoing, 0);
         this.active = incoming;
         this.standby = outgoing;
         this.crossfading = false;
@@ -201,8 +304,8 @@ class CrossfadeAmbientChannel {
     }
     this.a.pause();
     this.b.pause();
-    this.a.volume = 0;
-    this.b.volume = 0;
+    this.setDeckGain(this.a, 0);
+    this.setDeckGain(this.b, 0);
   }
 }
 
@@ -233,7 +336,8 @@ export class AudioEngine {
     this.ytTitle = 'YouTube';
     this.ytPendingLoad = null;
 
-    // Independent Ambience & SFX state
+    // Independent Ambience (Web Audio Bus + Soft Limiter) & SFX state
+    this.ambienceBus = new AmbienceAudioBus();
     this.ambientChannels = {};
     this.sfxCooldown = {};
     this._uiBound = false;
@@ -263,7 +367,8 @@ export class AudioEngine {
     // Create each crossfade ambient channel ONCE (prevent duplicate instances)
     for (const amb of this.ambienceCatalog) {
       if (!this.ambientChannels[amb.id]) {
-        this.ambientChannels[amb.id] = new CrossfadeAmbientChannel(`./${amb.src}`);
+        const makeup = AMBIENCE_MAKEUP_GAIN[amb.id] ?? 2.8;
+        this.ambientChannels[amb.id] = new CrossfadeAmbientChannel(`./${amb.src}`, this.ambienceBus, makeup);
       }
     }
 
@@ -493,13 +598,17 @@ export class AudioEngine {
     // 1. HTMLAudioElement Music volume
     this.musicEl.volume = musicVol;
 
-    // 2. Independent Ambience Channels
+    // 2. Independent Ambience Channels (per-source makeup gain + gentle multi-layer headroom + bus limiter)
+    const activeAmbCount = this.ambienceCatalog.filter((amb) => (a.ambience?.[amb.id] || 0) > 0.005).length;
+    const multiHeadroom =
+      activeAmbCount <= 1 ? 1 : activeAmbCount === 2 ? 0.86 : activeAmbCount === 3 ? 0.76 : 0.68;
+
     for (const amb of this.ambienceCatalog) {
       const ch = this.ambientChannels[amb.id];
       if (!ch) continue;
       const chVol = a.ambience?.[amb.id] || 0;
       if (chVol > 0.005 && ambMaster > 0.002) {
-        ch.setVolume(chVol, ambMaster, allowStart && this.userInteractedAmbience);
+        ch.setVolume(chVol, ambMaster, allowStart && this.userInteractedAmbience, multiHeadroom);
       } else {
         ch.stop();
       }
@@ -757,12 +866,8 @@ export class AudioEngine {
       }
     }, 'audio');
 
-    const ch = this.ambientChannels[id];
-    const ambMaster = this.getEffectiveAmbienceMaster();
-    if (ch) {
-      if (clean <= 0.005 || ambMaster <= 0.002) ch.stop();
-      else ch.setVolume(clean, ambMaster, true);
-    }
+    // Re-sync all ambient channels so multi-layer headroom stays balanced without clipping
+    this.applyVolumes({ allowStart: true });
     this.updateActiveAmbienceCount();
     this.renderChannelControls();
   }
