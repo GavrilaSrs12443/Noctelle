@@ -1,0 +1,117 @@
+{
+  "characterId": "arctic-fox",
+  "displayName": "Arctic Fox",
+  "frameWidth": 512,
+  "frameHeight": 512,
+  "anchor": {
+    "x": 256,
+    "y": 430
+  },
+  "layout": "horizontal",
+  "reference": "arctic-fox-idle-preview.png",
+  "animations": {
+    "idle": {
+      "sprite": "sprites/arctic-fox-idle.png",
+      "preview": "previews/arctic-fox-idle.gif",
+      "frames": 8,
+      "frameDurationMs": 180,
+      "durationsMs": [
+        180,
+        180,
+        180,
+        180,
+        180,
+        180,
+        180,
+        180
+      ],
+      "loop": true
+    },
+    "sleep": {
+      "sprite": "sprites/arctic-fox-sleep.png",
+      "preview": "previews/arctic-fox-sleep.gif",
+      "frames": 8,
+      "frameDurationMs": 200,
+      "durationsMs": [
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200
+      ],
+      "loop": true
+    },
+    "walk": {
+      "sprite": "sprites/arctic-fox-walk.png",
+      "preview": "previews/arctic-fox-walk.gif",
+      "frames": 8,
+      "frameDurationMs": 120,
+      "durationsMs": [
+        120,
+        120,
+        120,
+        120,
+        120,
+        120,
+        120,
+        120
+      ],
+      "loop": true,
+      "movement": "walk"
+    },
+    "wake": {
+      "sprite": "sprites/arctic-fox-wake.png",
+      "preview": "previews/arctic-fox-wake.gif",
+      "frames": 8,
+      "frameDurationMs": 150,
+      "durationsMs": [
+        150,
+        150,
+        150,
+        150,
+        150,
+        150,
+        150,
+        150
+      ],
+      "loop": false
+    },
+    "play": {
+      "sprite": "sprites/arctic-fox-play.png",
+      "preview": "previews/arctic-fox-play.gif",
+      "frames": 8,
+      "frameDurationMs": 130,
+      "durationsMs": [
+        130,
+        130,
+        130,
+        130,
+        130,
+        130,
+        130,
+        130
+      ],
+      "loop": true
+    },
+    "happy": {
+      "sprite": "sprites/arctic-fox-happy.png",
+      "preview": "previews/arctic-fox-happy.gif",
+      "frames": 8,
+      "frameDurationMs": 140,
+      "durationsMs": [
+        140,
+        140,
+        140,
+        140,
+        140,
+        140,
+        140,
+        140
+      ],
+      "loop": false
+    }
+  }
+}
