@@ -22,6 +22,10 @@ import {
   closeAllPopovers,
   showToast,
   escapeHTML,
+  confirmDialog,
+  getActivePopover,
+  hasBlockingModalOpen,
+  trapFocusInContainer,
 } from './ui.js';
 
 function resolveTheme(mode) {
@@ -85,17 +89,32 @@ class NoctelleApp {
     this.bindMissionUI();
     this.bindThemeToggle();
     this.bindSettings();
+    this.bindSanctuaryPresets();
+    this.bindOnboarding();
     this.bindShortcuts();
     this.applyAppearance();
     this.renderMissionUI();
+    this.renderSanctuaryPresets();
     this.renderAboutNoctelle();
     this.dismissOpeningSplash();
 
+    if (store.loadError) {
+      showToast('Saved data could not be read. A recovery copy was kept before loading defaults.', 'error', 6000);
+    }
+    window.addEventListener('noctelle:storage-error', () => {
+      showToast('Could not save changes to browser storage (storage may be full or restricted).', 'error', 5200);
+    });
+
     store.subscribe((_, topic) => {
-      if (['appearance', 'room', 'settings', 'mission', 'rewards', 'companion', 'import', 'reset'].includes(topic)) {
+      if (['appearance', 'room', 'settings', 'mission', 'rewards', 'companion', 'import', 'reset', 'sync', 'presets'].includes(topic)) {
         this.applyAppearance();
         this.renderMissionUI();
+        this.renderSanctuaryPresets();
         this.syncSettingsInputs();
+        if (topic === 'sync') {
+          this.timer.hydrate();
+          this.applyTimerWidgetPosition?.();
+        }
       }
     });
   }
@@ -116,11 +135,22 @@ class NoctelleApp {
       this.room.cancelPreview();
     }
 
+    const wasInFocus = this.activeView === 'focus';
+    const focusInsideDrawer = Boolean(drawer && drawer.contains(document.activeElement));
+
+    if (wasInFocus && viewName !== 'focus') {
+      this._drawerTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
+
     this.activeView = viewName;
 
     if (viewName === 'focus') {
       drawer?.classList.add('hidden');
       document.querySelectorAll('.view-section').forEach((sec) => sec.classList.remove('active'));
+      if (focusInsideDrawer && this._drawerTrigger && this._drawerTrigger.isConnected) {
+        try { this._drawerTrigger.focus(); } catch {}
+      }
+      this._drawerTrigger = null;
     } else {
       const meta = DRAWER_META[viewName] || { title: viewName, sub: '', wide: false };
       if (titleEl) titleEl.textContent = meta.title;
@@ -149,9 +179,31 @@ class NoctelleApp {
     });
   }
 
+  setCompanionTab(tabName = 'overview') {
+    const valid = ['overview', 'roster', 'mission'].includes(tabName) ? tabName : 'overview';
+    document.querySelectorAll('[data-comp-tab]').forEach((btn) => {
+      const active = btn.dataset.compTab === valid;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+    ['overview', 'roster', 'mission'].forEach((id) => {
+      document.getElementById(`companion-panel-${id}`)?.classList.toggle('hidden', id !== valid);
+    });
+  }
+
   bindNavigation() {
     document.querySelectorAll('[data-view]').forEach((btn) => {
-      btn.addEventListener('click', () => this.switchView(btn.dataset.view));
+      btn.addEventListener('click', () => {
+        const targetView = btn.dataset.view;
+        this.switchView(targetView);
+        if (targetView === 'companion') {
+          this.setCompanionTab(btn.id === 'btn-open-mission-setup' ? 'mission' : 'overview');
+        }
+      });
+    });
+
+    document.querySelectorAll('[data-comp-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => this.setCompanionTab(btn.dataset.compTab));
     });
 
     document.getElementById('btn-close-drawer')?.addEventListener('click', () => {
@@ -173,6 +225,7 @@ class NoctelleApp {
     document.addEventListener('fullscreenchange', () => {
       const isFs = Boolean(document.fullscreenElement);
       document.getElementById('btn-browser-fullscreen')?.setAttribute('aria-pressed', String(isFs));
+      requestAnimationFrame(() => this.applyTimerWidgetPosition?.());
     });
 
     // Mobile "More" menu sheet -> Collection / Statistics / Settings
@@ -181,7 +234,7 @@ class NoctelleApp {
     });
     document.querySelectorAll('[data-more-view]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        closeAllPopovers();
+        closeAllPopovers({ restoreFocus: false });
         this.switchView(btn.dataset.moreView);
       });
     });
@@ -195,6 +248,7 @@ class NoctelleApp {
       this.switchView('focus');
       showToast('Distraction-Free Mode on (press D to restore menus)');
     }
+    requestAnimationFrame(() => this.applyTimerWidgetPosition?.());
   }
 
   toggleBrowserFullscreen() {
@@ -267,10 +321,103 @@ class NoctelleApp {
       applyWidgetSize();
     };
 
+    const isDesktopDraggable = () => window.innerWidth > 860 && window.innerHeight > 500;
+
+    const getSafeBounds = () => {
+      const rect = widget ? widget.getBoundingClientRect() : { width: 282, height: 294 };
+      const minLeft = document.body.classList.contains('distraction-free') ? 16 : 100;
+      const maxLeft = Math.max(minLeft, window.innerWidth - rect.width - 14);
+      const minTop = 66;
+      const maxTop = Math.max(minTop, window.innerHeight - rect.height - 82);
+      return { minLeft, maxLeft, minTop, maxTop };
+    };
+
+    const clampPos = (x, y) => {
+      const { minLeft, maxLeft, minTop, maxTop } = getSafeBounds();
+      return {
+        x: Math.round(Math.min(maxLeft, Math.max(minLeft, x))),
+        y: Math.round(Math.min(maxTop, Math.max(minTop, y))),
+      };
+    };
+
+    const syncTimerPositionUI = () => {
+      const tw = store.get().timerWidget || {};
+      const hasCustom = Number.isFinite(tw.x) && Number.isFinite(tw.y);
+      const preset = hasCustom ? (tw.preset || 'custom') : 'default';
+      const sel = document.getElementById('set-timer-position');
+      const resetBtn = document.getElementById('btn-reset-timer-pos');
+      if (sel) {
+        const customOpt = sel.querySelector('option[value="custom"]');
+        if (customOpt) customOpt.hidden = preset !== 'custom';
+        sel.value = preset;
+      }
+      if (resetBtn) {
+        resetBtn.disabled = !hasCustom;
+      }
+    };
+
+    const applyWidgetPosition = () => {
+      if (!widget) return;
+      const tw = store.get().timerWidget || {};
+      if (!isDesktopDraggable() || !Number.isFinite(tw.x) || !Number.isFinite(tw.y)) {
+        widget.style.left = '';
+        widget.style.top = '';
+        widget.style.right = '';
+      } else {
+        const clamped = clampPos(tw.x, tw.y);
+        widget.style.right = 'auto';
+        widget.style.left = `${clamped.x}px`;
+        widget.style.top = `${clamped.y}px`;
+      }
+      syncTimerPositionUI();
+      if (store.get().timerWidget?.size === 'expanded') positionMethodPopover();
+    };
+
+    this.applyTimerWidgetPosition = applyWidgetPosition;
+
+    this.resetTimerWidgetPosition = (silent = false) => {
+      const tw = store.get().timerWidget || {};
+      if (!Number.isFinite(tw.x) && !Number.isFinite(tw.y)) return;
+      store.update((s) => {
+        s.timerWidget.x = null;
+        s.timerWidget.y = null;
+        s.timerWidget.preset = 'default';
+      }, 'timer');
+      applyWidgetPosition();
+      if (!silent) showToast('Timer widget returned to default position.');
+    };
+
+    this.setTimerWidgetPreset = (preset) => {
+      if (preset === 'default') {
+        this.resetTimerWidgetPosition(false);
+        return;
+      }
+      const { minLeft, maxLeft, minTop, maxTop } = getSafeBounds();
+      let target = { x: maxLeft, y: minTop };
+      if (preset === 'top-left') target = { x: minLeft, y: minTop };
+      if (preset === 'bottom-right') target = { x: maxLeft, y: maxTop };
+      store.update((s) => {
+        s.timerWidget.x = Math.round(target.x);
+        s.timerWidget.y = Math.round(target.y);
+        s.timerWidget.preset = preset;
+      }, 'timer');
+      applyWidgetPosition();
+      showToast('Timer widget position updated.');
+    };
+
     applyWidgetSize();
+    applyWidgetPosition();
+
     window.addEventListener('resize', () => {
+      applyWidgetPosition();
       if (store.get().timerWidget?.size === 'expanded') applyWidgetSize();
     }, { passive: true });
+
+    store.subscribe((_, topic) => {
+      if (['import', 'reset'].includes(topic)) {
+        applyWidgetPosition();
+      }
+    });
 
     methodBtn?.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -285,9 +432,9 @@ class NoctelleApp {
 
     scrim?.addEventListener('click', () => setExpanded(false));
 
-    // Close sheet/popover after applying custom timer too
+    // Close method dropdown/sheet after applying custom timer on all viewports
     document.getElementById('btn-apply-custom')?.addEventListener('click', () => {
-      if (isSheetViewport()) setExpanded(false);
+      setExpanded(false);
     });
 
     // Auto-collapse method popover after selecting a preset (keep open for Custom so user can edit minutes)
@@ -297,58 +444,94 @@ class NoctelleApp {
       setExpanded(false);
     });
 
-    // Close popover on outside click/tap
+    this.closeMethodSelector = ({ restoreFocus = false } = {}) => {
+      if (store.get().timerWidget?.size !== 'expanded') return false;
+      setExpanded(false);
+      if (restoreFocus) methodBtn?.focus();
+      return true;
+    };
+
+    // Close popover on outside click/tap (ignore clicks inside confirmation dialog)
     document.addEventListener('pointerdown', (e) => {
       if (store.get().timerWidget?.size !== 'expanded') return;
+      if (e.target.closest('#confirm-dialog-backdrop')) return;
       if (expandedPanel?.contains(e.target) || methodBtn?.contains(e.target)) return;
       setExpanded(false);
     });
 
-    // Close popover on Escape key and restore focus to selector button
-    document.addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape') return;
-      if (store.get().timerWidget?.size === 'expanded') {
-        e.stopPropagation();
-        setExpanded(false);
-        methodBtn?.focus();
-      }
-    });
-
-    // Safe Desktop Dragging
+    // Safe Desktop Dragging with 3px threshold, safe clamping & persistent position on release
     if (widget && handle) {
       let dragging = false;
+      let hasMoved = false;
+      let activePointerId = null;
       let startX = 0;
       let startY = 0;
       let origLeft = 0;
       let origTop = 0;
+      let lastLeft = 0;
+      let lastTop = 0;
+
+      const finishDrag = (persist) => {
+        if (!dragging) return;
+        const moved = hasMoved;
+        dragging = false;
+        hasMoved = false;
+        widget.classList.remove('is-dragging');
+        if (activePointerId !== null) {
+          try { handle.releasePointerCapture(activePointerId); } catch {}
+          activePointerId = null;
+        }
+        if (persist && moved) {
+          store.update((s) => {
+            s.timerWidget.x = lastLeft;
+            s.timerWidget.y = lastTop;
+            s.timerWidget.preset = 'custom';
+          }, 'timer');
+          syncTimerPositionUI();
+        }
+      };
 
       handle.addEventListener('pointerdown', (e) => {
-        if (window.innerWidth <= 860 || e.target.closest('button')) return;
+        if (!isDesktopDraggable() || e.button !== 0 || e.target.closest('button, input, select, a')) return;
         dragging = true;
+        hasMoved = false;
+        activePointerId = e.pointerId;
         const rect = widget.getBoundingClientRect();
         startX = e.clientX;
         startY = e.clientY;
         origLeft = rect.left;
         origTop = rect.top;
-        widget.style.right = 'auto';
-        widget.style.left = `${origLeft}px`;
-        widget.style.top = `${origTop}px`;
+        lastLeft = Math.round(origLeft);
+        lastTop = Math.round(origTop);
         handle.setPointerCapture(e.pointerId);
       });
 
       handle.addEventListener('pointermove', (e) => {
         if (!dragging) return;
-        const rect = widget.getBoundingClientRect();
-        const maxLeft = Math.max(104, window.innerWidth - rect.width - 14);
-        const maxTop = Math.max(66, window.innerHeight - rect.height - 82);
-        const nextLeft = Math.min(maxLeft, Math.max(104, origLeft + (e.clientX - startX)));
-        const nextTop = Math.min(maxTop, Math.max(66, origTop + (e.clientY - startY)));
-        widget.style.left = `${nextLeft}px`;
-        widget.style.top = `${nextTop}px`;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        if (!hasMoved) {
+          if (Math.hypot(dx, dy) < 3) return;
+          hasMoved = true;
+          if (store.get().timerWidget?.size === 'expanded') setExpanded(false);
+          widget.classList.add('is-dragging');
+          widget.style.right = 'auto';
+        }
+        const next = clampPos(origLeft + dx, origTop + dy);
+        lastLeft = next.x;
+        lastTop = next.y;
+        widget.style.left = `${next.x}px`;
+        widget.style.top = `${next.y}px`;
       });
 
-      handle.addEventListener('pointerup', () => {
-        dragging = false;
+      handle.addEventListener('pointerup', () => finishDrag(true));
+      handle.addEventListener('pointercancel', () => finishDrag(false));
+      handle.addEventListener('lostpointercapture', () => finishDrag(true));
+
+      // Double-click shortcut on drag handle to reset widget to default top-right position
+      handle.addEventListener('dblclick', (e) => {
+        if (!isDesktopDraggable() || e.target.closest('button, input, select, a')) return;
+        this.resetTimerWidgetPosition(false);
       });
     }
   }
@@ -422,15 +605,23 @@ class NoctelleApp {
       showToast(`Mission started: ${name} (${targetMinutes}m) with ${compName}!`, 'reward');
     });
 
-    const handleEndMission = () => {
+    const handleEndMission = async () => {
       const m = store.get().mission;
       if (!m || m.status !== 'active') return;
-      if (!window.confirm(`End mission "${m.name}" early? Your companion will be unlocked.`)) return;
+      const choice = await confirmDialog({
+        title: 'End Focus Mission Early?',
+        description: `"${m.name}" will stop here and your companion will be unlocked. Recorded focus sessions stay saved.`,
+        tone: 'destructive',
+        confirmLabel: 'End mission',
+        cancelLabel: 'Keep mission',
+      });
+      if (choice !== 'confirm') return;
+      if (store.get().mission?.status !== 'active') return;
       store.update((s) => {
         s.mission.status = 'idle';
         s.mission.id = null;
       }, 'mission');
-      this.timer.reset();
+      this.timer.reset({ skipConfirm: true });
       showToast('Mission ended. You can now choose a new companion or mission.');
     };
 
@@ -560,7 +751,20 @@ class NoctelleApp {
   /* ==================== Session Completion Celebration ==================== */
   bindCelebrationOverlay() {
     const overlay = document.getElementById('session-complete-overlay');
-    const dismiss = () => overlay?.classList.add('hidden');
+    const dismiss = () => {
+      if (!overlay || overlay.classList.contains('hidden')) return false;
+      overlay.classList.add('hidden');
+      const target = this._celebrationTrigger && this._celebrationTrigger.isConnected
+        ? this._celebrationTrigger
+        : document.getElementById('btn-timer-primary');
+      this._celebrationTrigger = null;
+      if (target) {
+        try { target.focus(); } catch {}
+      }
+      return true;
+    };
+    this.dismissCelebrationOverlay = dismiss;
+
     document.getElementById('btn-celebration-dismiss')?.addEventListener('click', dismiss);
     document.getElementById('btn-celebration-break')?.addEventListener('click', () => {
       dismiss();
@@ -575,6 +779,10 @@ class NoctelleApp {
     });
     overlay?.addEventListener('click', (e) => {
       if (e.target === overlay) dismiss();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab' || !overlay || overlay.classList.contains('hidden')) return;
+      trapFocusInContainer(e, overlay);
     });
   }
 
@@ -670,7 +878,9 @@ class NoctelleApp {
     if (primaryBtn) {
       primaryBtn.textContent = reward?.missionCompleted ? 'Free-Roam & Play' : 'Start Break';
     }
+    this._celebrationTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     overlay.classList.remove('hidden');
+    requestAnimationFrame(() => primaryBtn?.focus());
   }
 
   /* ==================== Settings & Backup ==================== */
@@ -714,18 +924,40 @@ class NoctelleApp {
       this.setTheme(themeSelect.value);
     });
 
-    const exportBackupFile = () => {
-      const blob = new Blob([store.exportJSON()], { type: 'application/json' });
+    const timerPosSelect = document.getElementById('set-timer-position');
+    timerPosSelect?.addEventListener('change', () => {
+      this.setTimerWidgetPreset?.(timerPosSelect.value);
+    });
+    document.getElementById('btn-reset-timer-pos')?.addEventListener('click', () => {
+      this.resetTimerWidgetPosition?.(false);
+    });
+
+    const exportBackupFile = ({ silent = false } = {}) => {
+      const json = store.exportJSON();
+      if (!json || typeof json !== 'string') {
+        throw new Error('Could not generate backup data.');
+      }
+      const blob = new Blob([json], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `noctelle-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('Backup exported as JSON.');
+      try {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `noctelle-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+      if (!silent) showToast('Backup download started (.json).');
+      return true;
     };
 
-    document.getElementById('btn-export-json')?.addEventListener('click', exportBackupFile);
+    document.getElementById('btn-export-json')?.addEventListener('click', () => {
+      try {
+        exportBackupFile();
+      } catch (err) {
+        showToast(err.message || 'Could not export backup.', 'error');
+      }
+    });
 
     const importInput = document.getElementById('import-file-input');
     document.getElementById('btn-import-json')?.addEventListener('click', () => importInput?.click());
@@ -740,8 +972,14 @@ class NoctelleApp {
         if (!data || typeof data !== 'object' || !data.settings || !data.companion) {
           throw new Error('Invalid Noctelle backup file.');
         }
-        const ok = window.confirm('Import this backup? This will replace your current local Noctelle data.');
-        if (!ok) return;
+        const choice = await confirmDialog({
+          title: 'Replace Local Data with Backup?',
+          description: 'Importing this backup will replace your current tasks, session history, My Journey progress, and settings on this browser.',
+          tone: 'destructive',
+          confirmLabel: 'Import backup',
+          cancelLabel: 'Cancel',
+        });
+        if (choice !== 'confirm') return;
         store.importJSON(text);
         this.timer.hydrate();
         this.audio.renderAll();
@@ -754,16 +992,46 @@ class NoctelleApp {
       }
     });
 
-    document.getElementById('btn-reset-data')?.addEventListener('click', () => {
-      const wantBackup = window.confirm('Would you like to export a JSON backup before resetting all local data? Click OK to export first, or Cancel to skip backup.');
-      if (wantBackup) exportBackupFile();
-      if (!window.confirm('Permanently reset all local Noctelle data (tasks, history, Journey, companion)?')) return;
-      store.resetAll();
-      this.timer.hydrate();
-      this.audio.clearAllAmbience();
-      this.audio.renderAll();
-      this.room.renderLibraryUI();
-      showToast('All local data reset to defaults.');
+    let isResettingData = false;
+    document.getElementById('btn-reset-data')?.addEventListener('click', async () => {
+      if (isResettingData) return;
+      const choice = await confirmDialog({
+        title: 'Reset All Local Data?',
+        description: 'This permanently clears your tasks, focus history, My Journey progress, companion name, and preferences on this browser. This cannot be undone.',
+        tone: 'destructive',
+        extraAction: {
+          label: 'Export backup & reset',
+          value: 'export-and-reset',
+          variant: 'primary',
+        },
+        confirmLabel: 'Reset without backup',
+        cancelLabel: 'Cancel',
+      });
+      if (!choice) return;
+
+      isResettingData = true;
+      try {
+        if (choice === 'export-and-reset') {
+          try {
+            exportBackupFile({ silent: true });
+          } catch {
+            showToast('Backup could not be created. Your local data was not reset.', 'error');
+            return;
+          }
+        }
+        store.resetAll();
+        this.timer.hydrate();
+        this.audio.clearAllAmbience();
+        this.audio.renderAll();
+        this.room.renderLibraryUI();
+        showToast(
+          choice === 'export-and-reset'
+            ? 'Backup download started and local data reset.'
+            : 'All local data reset to defaults.'
+        );
+      } finally {
+        isResettingData = false;
+      }
     });
   }
 
@@ -805,6 +1073,240 @@ class NoctelleApp {
     if (repo) repo.href = APP_META.repoUrl;
   }
 
+  /* ==================== Sanctuary Presets (Room + Lighting + Companion + Audio) ==================== */
+  bindSanctuaryPresets() {
+    const form = document.getElementById('sanctuary-preset-form');
+    const nameInput = document.getElementById('sanctuary-preset-name');
+    const listEl = document.getElementById('sanctuary-presets-list');
+    this._renamingPresetId = null;
+
+    form?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const rawName = nameInput?.value.trim();
+      if (!rawName) {
+        nameInput?.focus();
+        return;
+      }
+      const s = store.get();
+      const preset = {
+        id: uid('preset'),
+        name: rawName,
+        roomId: s.room?.activeRoomId || 'aurora-sanctuary',
+        variantId: s.room?.activeVariantId || null,
+        lightingPreset: s.room?.lightingPreset || 'cozy',
+        companionId: s.companion?.activeId || 'lunar-cat',
+        currentTrackId: s.audio?.currentTrackId || 'under-the-aurora',
+        ambience: { ...(s.audio?.ambience || {}) },
+        masterVolume: s.audio?.masterVolume ?? 0.75,
+        musicVolume: s.audio?.musicVolume ?? 0.7,
+        ambienceVolume: s.audio?.ambienceVolume ?? 0.85,
+      };
+      store.update((st) => {
+        if (!Array.isArray(st.sanctuaryPresets)) st.sanctuaryPresets = [];
+        st.sanctuaryPresets.unshift(preset);
+      }, 'presets');
+      if (nameInput) nameInput.value = '';
+      showToast(`Saved sanctuary preset: ${rawName}`);
+    });
+
+    listEl?.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-preset-action]');
+      if (!btn) return;
+      const action = btn.dataset.presetAction;
+      const id = btn.dataset.presetId;
+      const presets = store.get().sanctuaryPresets || [];
+      const preset = presets.find((p) => p.id === id);
+      if (!preset) return;
+
+      if (action === 'apply') {
+        await this.applySanctuaryPreset(preset);
+      } else if (action === 'rename') {
+        this._renamingPresetId = id;
+        this.renderSanctuaryPresets();
+        const renameInput = listEl.querySelector(`[data-preset-rename-input="${id}"]`);
+        renameInput?.focus();
+        renameInput?.select();
+      } else if (action === 'save-rename') {
+        const renameInput = listEl.querySelector(`[data-preset-rename-input="${id}"]`);
+        const nextName = renameInput?.value.trim();
+        this._renamingPresetId = null;
+        if (nextName && nextName !== preset.name) {
+          store.update((st) => {
+            const target = (st.sanctuaryPresets || []).find((p) => p.id === id);
+            if (target) target.name = nextName;
+          }, 'presets');
+          showToast(`Renamed preset to ${nextName}.`);
+        } else {
+          this.renderSanctuaryPresets();
+        }
+      } else if (action === 'cancel-rename') {
+        this._renamingPresetId = null;
+        this.renderSanctuaryPresets();
+      } else if (action === 'delete') {
+        const choice = await confirmDialog({
+          title: 'Delete Sanctuary Preset?',
+          description: `"${preset.name}" will be removed. Your current room, companion, and audio settings will not change.`,
+          tone: 'destructive',
+          confirmLabel: 'Delete preset',
+          cancelLabel: 'Cancel',
+        });
+        if (choice !== 'confirm') return;
+        store.update((st) => {
+          st.sanctuaryPresets = (st.sanctuaryPresets || []).filter((p) => p.id !== id);
+        }, 'presets');
+        showToast('Sanctuary preset deleted.');
+      }
+    });
+  }
+
+  async applySanctuaryPreset(preset) {
+    const s = store.get();
+    const missionActive = s.mission?.status === 'active';
+    const sessionActive = s.timer?.status === 'running' || s.timer?.status === 'paused';
+    const wantsCompChange = preset.companionId && preset.companionId !== s.companion?.activeId;
+
+    let applyCompanion = wantsCompChange;
+    let keptMissionComp = false;
+
+    if (wantsCompChange && missionActive) {
+      applyCompanion = false;
+      keptMissionComp = true;
+    } else if (wantsCompChange && sessionActive) {
+      const nextCompName = getCompanionById(preset.companionId).name;
+      const choice = await confirmDialog({
+        title: 'Switch Companion During Active Session?',
+        description: `This preset uses ${nextCompName}. Switching now will attribute the current session to ${nextCompName} when it completes.`,
+        tone: 'standard',
+        confirmLabel: 'Switch companion',
+        cancelLabel: 'Keep current companion',
+      });
+      applyCompanion = choice === 'confirm';
+    }
+
+    // Validate room exists (safe fallback if an asset/ID is missing)
+    const validRoom = (this.room.rooms || []).find((r) => r.id === preset.roomId);
+    const targetRoomId = validRoom ? validRoom.id : 'aurora-sanctuary';
+    const validVariant = validRoom?.variants?.some((v) => v.id === preset.variantId) ? preset.variantId : null;
+
+    store.update((st) => {
+      st.room.activeRoomId = targetRoomId;
+      st.room.activeVariantId = validVariant;
+      if (preset.lightingPreset) st.room.lightingPreset = preset.lightingPreset;
+      if (applyCompanion) st.companion.activeId = preset.companionId;
+      if (Number.isFinite(preset.masterVolume)) st.audio.masterVolume = preset.masterVolume;
+      if (Number.isFinite(preset.musicVolume)) st.audio.musicVolume = preset.musicVolume;
+      if (Number.isFinite(preset.ambienceVolume)) st.audio.ambienceVolume = preset.ambienceVolume;
+      if (preset.currentTrackId && st.audio.activeSource === 'originals') {
+        st.audio.currentTrackId = preset.currentTrackId;
+      }
+    }, 'room');
+
+    this.room.previewRoomId = null;
+    this.room.previewVariantId = null;
+    await this.room.displayRoom(targetRoomId, validVariant);
+    this.room.renderLibraryUI();
+
+    if (preset.ambience) {
+      this.audio.applyAmbienceMap(preset.ambience, true);
+    } else {
+      this.audio.renderAll();
+    }
+
+    showToast(
+      keptMissionComp
+        ? `Applied "${preset.name}" (kept mission-locked companion).`
+        : `Applied sanctuary preset: ${preset.name}`,
+      'reward'
+    );
+  }
+
+  renderSanctuaryPresets() {
+    const listEl = document.getElementById('sanctuary-presets-list');
+    if (!listEl) return;
+    const presets = store.get().sanctuaryPresets || [];
+    if (!presets.length) {
+      listEl.innerHTML = `<div class="empty-state" style="padding:14px 10px;">No saved sanctuary presets yet. Customize your room &amp; soundscape, then save it here.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = presets
+      .map((p) => {
+        const roomMeta = (this.room.rooms || []).find((r) => r.id === p.roomId);
+        const roomName = roomMeta?.name || 'Aurora Sanctuary';
+        const thumb = roomMeta?.thumbnail || 'assets/room/aurora-sanctuary/thumbnail.webp';
+        const compName = getCompanionById(p.companionId).name;
+        const isRenaming = this._renamingPresetId === p.id;
+
+        if (isRenaming) {
+          return `
+            <div class="sanctuary-preset-card">
+              <input class="input" type="text" maxlength="40" value="${escapeHTML(p.name)}" data-preset-rename-input="${escapeHTML(p.id)}" aria-label="Rename preset" style="min-height:32px; padding:4px 8px; font-size:12.5px;" />
+              <div class="sanctuary-preset-actions">
+                <button type="button" class="btn btn-primary btn-sm" data-preset-action="save-rename" data-preset-id="${escapeHTML(p.id)}">Save</button>
+                <button type="button" class="btn btn-tertiary btn-sm" data-preset-action="cancel-rename" data-preset-id="${escapeHTML(p.id)}">Cancel</button>
+              </div>
+            </div>`;
+        }
+
+        return `
+          <div class="sanctuary-preset-card">
+            <img class="sanctuary-preset-thumb" src="./${escapeHTML(thumb)}" alt="" loading="lazy" />
+            <div class="sanctuary-preset-copy">
+              <div class="sanctuary-preset-name">${escapeHTML(p.name)}</div>
+              <div class="sanctuary-preset-meta">${escapeHTML(roomName)} · ${escapeHTML(compName)}</div>
+            </div>
+            <div class="sanctuary-preset-actions">
+              <button type="button" class="btn btn-secondary btn-sm" data-preset-action="apply" data-preset-id="${escapeHTML(p.id)}">Apply</button>
+              <button type="button" class="task-action-btn" data-preset-action="rename" data-preset-id="${escapeHTML(p.id)}" title="Rename preset" aria-label="Rename ${escapeHTML(p.name)}">✎</button>
+              <button type="button" class="task-action-btn" data-preset-action="delete" data-preset-id="${escapeHTML(p.id)}" title="Delete preset" aria-label="Delete ${escapeHTML(p.name)}">✕</button>
+            </div>
+          </div>`;
+      })
+      .join('');
+  }
+
+  /* ==================== Optional First-Time Welcome Guide ==================== */
+  bindOnboarding() {
+    const dismissOnboarding = () => {
+      store.update((s) => {
+        s.onboardingDismissed = true;
+      }, 'settings');
+      closeAllPopovers({ restoreFocus: true });
+    };
+
+    document.getElementById('btn-onboarding-start')?.addEventListener('click', dismissOnboarding);
+    document.getElementById('btn-onboarding-skip')?.addEventListener('click', dismissOnboarding);
+    document.getElementById('btn-onboarding-close')?.addEventListener('click', dismissOnboarding);
+    document.getElementById('btn-replay-onboarding')?.addEventListener('click', () => {
+      openPopover('popover-onboarding');
+    });
+
+    // Mark dismissed if closed via Escape or backdrop click
+    const obEl = document.getElementById('popover-onboarding');
+    obEl?.addEventListener('click', (e) => {
+      if (e.target === obEl) {
+        store.update((s) => {
+          s.onboardingDismissed = true;
+        }, 'settings');
+      }
+    });
+
+    // Show once for genuine first-time users (zero history, zero tasks, idle timer)
+    const s = store.get();
+    const isBrandNew =
+      !s.onboardingDismissed &&
+      (s.sessions || []).length === 0 &&
+      (s.tasks || []).length === 0 &&
+      s.timer?.status === 'idle';
+    if (isBrandNew) {
+      window.setTimeout(() => {
+        if (!store.get().onboardingDismissed) {
+          openPopover('popover-onboarding');
+        }
+      }, 420);
+    }
+  }
+
   dismissOpeningSplash() {
     const splash = document.getElementById('app-splash');
     if (!splash) return;
@@ -822,17 +1324,56 @@ class NoctelleApp {
 
   bindShortcuts() {
     document.addEventListener('keydown', (e) => {
-      const tag = document.activeElement?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      // Topmost-only Escape priority chain (Confirmation Dialog handled first in capture phase)
+      if (e.key === 'Escape') {
+        if (this.closeMethodSelector?.({ restoreFocus: true })) {
+          e.preventDefault();
+          return;
+        }
+        if (this.dismissCelebrationOverlay?.()) {
+          e.preventDefault();
+          return;
+        }
+        const openPop = getActivePopover();
+        if (openPop) {
+          e.preventDefault();
+          if (openPop.id === 'popover-onboarding') {
+            store.update((s) => { s.onboardingDismissed = true; }, 'settings');
+          }
+          closeAllPopovers({ restoreFocus: true });
+          return;
+        }
+        if (this.activeView !== 'focus') {
+          e.preventDefault();
+          this.switchView('focus');
+        }
+        return;
+      }
+
+      // Never trigger single-key shortcuts with modifier keys or while typing/in blocking modals
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (hasBlockingModalOpen() || store.get().timerWidget?.size === 'expanded') return;
+
+      const activeEl = document.activeElement;
+      const tag = activeEl?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || activeEl?.isContentEditable) return;
+
       if (e.code === 'Space' && this.activeView === 'focus') {
+        // Let native Space activate focused buttons, links, tabs, switches, or custom controls
+        const role = activeEl?.getAttribute?.('role');
+        if (
+          tag === 'BUTTON' ||
+          tag === 'A' ||
+          ['button', 'switch', 'tab', 'menuitem', 'checkbox', 'radio'].includes(role)
+        ) {
+          return;
+        }
         e.preventDefault();
         this.timer.toggleStartPause();
       } else if (e.key === 'd' || e.key === 'D') {
         this.toggleDistractionFree();
       } else if (e.key === 'f' || e.key === 'F') {
         this.toggleBrowserFullscreen();
-      } else if (e.key === 'Escape' && this.activeView !== 'focus') {
-        this.switchView('focus');
       }
     });
   }

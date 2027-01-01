@@ -9,6 +9,7 @@
 
 import { store } from './store.js';
 import { COMPANIONS, COLLECTION_ITEMS, getCompanionById, normalizeCompanionId } from './rewards.js';
+import { computeBondInfo } from './journey.js';
 import { showToast, escapeHTML } from './ui.js';
 
 const STATE_LABELS = {
@@ -224,7 +225,12 @@ export class CompanionEngine {
 
     window.addEventListener('resize', () => this.applyStagePosition(), { passive: true });
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) this.lastFrame = performance.now();
+      if (document.hidden) {
+        this.stopLoop();
+      } else {
+        this.lastFrame = performance.now();
+        this.startLoop();
+      }
     });
 
     store.subscribe((_, topic) => {
@@ -683,11 +689,20 @@ export class CompanionEngine {
   }
 
   /* ==================== Single Efficient rAF Loop ==================== */
+  stopLoop() {
+    if (!this.rafId) return;
+    cancelAnimationFrame(this.rafId);
+    this.rafId = null;
+  }
+
   startLoop() {
-    if (this.rafId) return;
+    if (this.rafId || document.hidden) return;
     const step = (now) => {
+      if (document.hidden) {
+        this.rafId = null;
+        return;
+      }
       this.rafId = requestAnimationFrame(step);
-      if (document.hidden) return;
 
       const s = store.get();
       const minInterval = s.performanceMode ? 33 : 16; // ~60fps normal, ~30fps performance mode
@@ -976,6 +991,20 @@ export class CompanionEngine {
 
     const roomTitle = document.getElementById('room-companion-title');
     if (roomTitle) roomTitle.textContent = `${s.companion.name || 'Lumi'} · ${comp.name}`;
+
+    const bondChip = document.getElementById('companion-bond-chip');
+    if (bondChip) {
+      const compMins = (s.sessions || [])
+        .filter((sess) => sess.companionId && normalizeCompanionId(sess.companionId) === comp.id)
+        .reduce((acc, sess) => acc + Math.max(0, sess.durationMinutes || 0), 0);
+      const bond = computeBondInfo(compMins);
+      bondChip.textContent = `Lv. ${bond.level} · ${bond.status}`;
+    }
+
+    const stateCaption = document.getElementById('room-state-caption');
+    if (stateCaption) {
+      stateCaption.textContent = STATE_LABELS[this.state] || STATE_LABELS.idle;
+    }
 
     const nameInput = document.getElementById('companion-name-input');
     if (nameInput && document.activeElement !== nameInput) {

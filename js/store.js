@@ -6,12 +6,14 @@
 const STORAGE_KEY = 'noctelle_state_v1';
 
 export const DEFAULT_STATE = {
-  version: 5,
+  version: 6,
   theme: 'dark',
   scene: 'aurora',
   reducedMotion: false,
   performanceMode: false,
   tasksRailOpen: false,
+  onboardingDismissed: false,
+  sanctuaryPresets: [],
 
   room: {
     activeRoomId: 'aurora-sanctuary',
@@ -238,14 +240,35 @@ function normalizeMissionState(state) {
   if (!Array.isArray(state.mission.countedSessionIds)) {
     state.mission.countedSessionIds = [];
   }
+  if (!Array.isArray(state.sanctuaryPresets)) {
+    state.sanctuaryPresets = [];
+  }
+  if (typeof state.onboardingDismissed !== 'boolean') {
+    state.onboardingDismissed = false;
+  }
   state.version = 6;
   return state;
 }
 
 class Store {
   constructor() {
+    this.loadError = false;
+    this.saveError = false;
+    this._lastSaveErrorToast = 0;
     this.state = this.load();
     this.listeners = new Set();
+
+    // Multi-tab state synchronization: adopt updates saved by another Noctelle tab
+    window.addEventListener('storage', (e) => {
+      if (e.key !== STORAGE_KEY || !e.newValue) return;
+      try {
+        const parsed = JSON.parse(e.newValue);
+        this.state = normalizeMissionState(deepMerge(DEFAULT_STATE, parsed));
+        this.emit('sync');
+      } catch {
+        // Ignore unparseable external storage payloads
+      }
+    });
   }
 
   load() {
@@ -253,8 +276,19 @@ class Store {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return normalizeMissionState(structuredClone(DEFAULT_STATE));
       const parsed = JSON.parse(raw);
-      return normalizeMissionState(deepMerge(DEFAULT_STATE, parsed));
-    } catch {
+      const merged = normalizeMissionState(deepMerge(DEFAULT_STATE, parsed));
+      // Never disturb existing users who already have saved local data
+      if (parsed && typeof parsed.onboardingDismissed !== 'boolean') {
+        merged.onboardingDismissed = true;
+      }
+      return merged;
+    } catch (err) {
+      this.loadError = true;
+      console.warn('Noctelle: corrupted localStorage payload preserved for recovery', err);
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) localStorage.setItem(`${STORAGE_KEY}_corrupt_backup`, raw);
+      } catch {}
       return normalizeMissionState(structuredClone(DEFAULT_STATE));
     }
   }
@@ -262,8 +296,15 @@ class Store {
   save() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
+      this.saveError = false;
     } catch (err) {
+      this.saveError = true;
       console.warn('Noctelle: unable to persist to localStorage', err);
+      const now = Date.now();
+      if (now - this._lastSaveErrorToast > 10000) {
+        this._lastSaveErrorToast = now;
+        window.dispatchEvent(new CustomEvent('noctelle:storage-error', { detail: err }));
+      }
     }
   }
 

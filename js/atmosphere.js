@@ -29,10 +29,15 @@ export class AtmosphereEngine {
     this.loop = this.loop.bind(this);
     window.addEventListener('resize', this.resize, { passive: true });
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) this.lastFrame = performance.now();
+      if (document.hidden) {
+        this.stop();
+      } else if (!this.reducedMotion) {
+        this.lastFrame = performance.now();
+        this.start();
+      }
     });
     this.resize();
-    this.start();
+    if (!this.reducedMotion && !document.hidden) this.start();
   }
 
   configure({ roomId, reducedMotion, performanceMode }) {
@@ -42,6 +47,11 @@ export class AtmosphereEngine {
     if (typeof performanceMode === 'boolean') this.performanceMode = performanceMode;
     if (changed) this.seedParticles();
     this.draw(0);
+    if (this.reducedMotion || document.hidden) {
+      this.stop();
+    } else {
+      this.start();
+    }
   }
 
   resize() {
@@ -92,23 +102,30 @@ export class AtmosphereEngine {
   }
 
   start() {
-    if (this.rafId) return;
+    if (this.rafId || this.reducedMotion || document.hidden) return;
     this.lastFrame = performance.now();
     this.rafId = requestAnimationFrame(this.loop);
   }
 
+  stop() {
+    if (!this.rafId) return;
+    cancelAnimationFrame(this.rafId);
+    this.rafId = null;
+  }
+
   loop(now) {
+    if (document.hidden || this.reducedMotion) {
+      this.rafId = null;
+      return;
+    }
     this.rafId = requestAnimationFrame(this.loop);
-    if (document.hidden) return;
     const minInterval = this.performanceMode ? 66 : 33;
     const dtMs = now - this.lastFrame;
     if (dtMs < minInterval) return;
     this.lastFrame = now;
     const dt = Math.min(dtMs / 1000, 0.1);
-    if (!this.reducedMotion) {
-      this.time += dt;
-      this.draw(dt);
-    }
+    this.time += dt;
+    this.draw(dt);
   }
 
   draw(dt) {

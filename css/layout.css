@@ -353,14 +353,36 @@
   z-index: 65;
 }
 
+.timer-widget.is-dragging {
+  box-shadow: var(--shadow-float), 0 0 0 1px var(--border-focus);
+  transition: none;
+}
+
+.timer-drag-grip {
+  width: 9px;
+  height: 13px;
+  flex-shrink: 0;
+  color: var(--text-muted);
+  opacity: 0.45;
+  transition: opacity var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.timer-widget-header:hover .timer-drag-grip,
+.timer-widget.is-dragging .timer-drag-grip {
+  opacity: 0.9;
+  color: var(--text-secondary);
+}
+
 .method-selector-btn {
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
-  gap: 5px;
-  width: 116px;
+  gap: 6px;
+  width: auto;
+  min-width: 92px;
+  max-width: 132px;
   min-height: 28px;
-  padding: 0 8px;
+  padding: 0 9px;
   flex-shrink: 0;
   border-radius: 7px;
   font-size: 11px;
@@ -565,9 +587,11 @@ body.reduced-motion .method-panel {
   min-width: 0;
   cursor: grab;
   user-select: none;
+  touch-action: none;
 }
 
-.timer-widget-header:active {
+.timer-widget-header:active,
+.timer-widget.is-dragging .timer-widget-header {
   cursor: grabbing;
 }
 
@@ -664,9 +688,9 @@ body.reduced-motion .method-panel {
   left: 50%;
   transform: translateX(-50%);
   z-index: 42;
-  width: min(700px, calc(100vw - 28px));
-  height: 52px;
-  padding: 0 12px;
+  width: min(780px, calc(100vw - 184px));
+  height: var(--dock-h);
+  padding: 0 14px;
   border-radius: var(--radius-sm);
   background: var(--surface-glass-strong);
   border: 1px solid var(--border-subtle);
@@ -676,21 +700,82 @@ body.reduced-motion .method-panel {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
+  overflow: hidden;
 }
 
+/* Integrated ultra-thin playback progress line (shown on tablet & mobile where seek slider is compact) */
+.audio-dock::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: var(--dock-progress, 0%);
+  background: linear-gradient(90deg, var(--accent-lavender), var(--accent-stardust));
+  border-radius: 0 2px 0 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: width 220ms linear, opacity var(--dur-fast) var(--ease-out);
+}
+
+/* Zone 1: Left — Now Playing */
 .dock-left {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
   flex: 1 1 auto;
 }
 
-.dock-transport-sub {
+/* Zone 2: Center — Playback Controls */
+.dock-playback {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  flex: 0 0 auto;
+  padding-left: 10px;
+  border-left: 1px solid var(--border-hairline);
+}
+
+.dock-play-btn {
+  width: 34px;
+  height: 34px;
+  background: var(--surface-subtle-hover);
+  border-color: var(--border-subtle);
+}
+
+.dock-play-btn:hover {
+  background: rgba(140, 122, 212, 0.24);
+  border-color: rgba(140, 122, 212, 0.45);
+}
+
+.dock-transport-btn {
+  width: 28px;
+  height: 28px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-secondary);
+}
+
+.dock-transport-btn:hover {
+  background: var(--surface-subtle-hover);
+  color: var(--text-primary);
+}
+
+/* Zone 3: Right — Audio Access */
+.dock-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  padding-left: 10px;
+  border-left: 1px solid var(--border-hairline);
+}
+
+.dock-icon-sm {
+  width: 32px;
+  height: 32px;
 }
 
 .dock-center {
@@ -700,18 +785,27 @@ body.reduced-motion .method-panel {
   flex: 0 0 auto;
 }
 
+.dock-btn-icon {
+  display: none;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
 .dock-right {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 6px;
   flex: 0 0 auto;
+  padding-left: 10px;
+  border-left: 1px solid var(--border-hairline);
 }
 
 .dock-cover {
-  width: 34px;
-  height: 34px;
-  border-radius: 7px;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
   object-fit: cover;
   flex-shrink: 0;
   border: 1px solid var(--border-hairline);
@@ -719,17 +813,19 @@ body.reduced-motion .method-panel {
 
 .dock-track-meta {
   min-width: 0;
-  flex: 1;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  justify-content: center;
+  gap: 2px;
   line-height: 1.15;
 }
 
 .dock-title-row {
   display: flex;
   align-items: center;
-  gap: 4px;
+  justify-content: space-between;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -742,11 +838,13 @@ body.reduced-motion .method-panel {
 .dock-seek-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
+  min-width: 0;
 }
 
 .dock-time-label {
+  margin-left: auto;
+  flex-shrink: 0;
   font-size: 10px;
   color: var(--text-muted);
   white-space: nowrap;
@@ -770,10 +868,20 @@ body.reduced-motion .method-panel {
   border-radius: 50%;
   background: var(--accent-stardust);
 }
+.dock-seek-slider::-moz-range-thumb {
+  width: 9px;
+  height: 9px;
+  border: none;
+  border-radius: 50%;
+  background: var(--accent-stardust);
+}
 
 .dock-track-title {
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: 13px;
   font-weight: 600;
+  letter-spacing: -0.005em;
   color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
@@ -781,7 +889,8 @@ body.reduced-motion .method-panel {
 }
 
 .dock-track-sub {
-  font-size: 11px;
+  min-width: 0;
+  font-size: 10.5px;
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -791,7 +900,13 @@ body.reduced-motion .method-panel {
 .dock-volume-wrap {
   display: flex;
   align-items: center;
-  width: 100px;
+  width: 76px;
+}
+
+@media (max-width: 1080px) {
+  .dock-center .dock-label-long {
+    display: none;
+  }
 }
 
 /* ==========================================================================
@@ -924,9 +1039,24 @@ body.distraction-free #btn-cycle-theme {
   }
   .timer-footer-row .daily-goal-strip {
     flex: 0 0 auto;
+    width: auto;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 3px;
     font-size: 11px;
   }
   .timer-footer-row .daily-goal-bar {
+    display: block;
+    flex: 0 0 auto;
+    width: 76px;
+    min-width: 76px;
+    height: 3px;
+  }
+  .timer-widget-header {
+    cursor: default;
+    touch-action: auto;
+  }
+  .timer-drag-grip {
     display: none;
   }
   /* Mobile Responsive Bottom Sheet Drawer — sits cleanly above mini dock & bottom nav with zero overlap */
@@ -940,30 +1070,44 @@ body.distraction-free #btn-cycle-theme {
     width: auto;
     border-radius: 16px 16px 12px 12px;
   }
-  /* Mini Music Player (50px height, >=44px touch targets) */
+  /* Tablet & Mobile Base Media Dock (3 balanced zones + integrated 2px progress line) */
   .audio-dock {
-    bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
     height: 50px;
-    padding: 0 8px;
-    gap: 6px;
-    width: calc(100vw - 20px);
-    border-radius: var(--radius-sm);
+    padding: 0 10px;
+    gap: 10px;
+    width: calc(100vw - 24px);
+    border-radius: var(--radius-md);
   }
-  .dock-transport-sub,
+  .audio-dock::after {
+    opacity: 0.92;
+  }
+  .dock-playback,
+  .dock-controls,
+  .dock-right {
+    padding-left: 0;
+    border-left: none;
+  }
+  .dock-controls {
+    gap: 6px;
+  }
   .dock-volume-wrap,
-  .dock-track-sub,
   .dock-seek-slider,
   .dock-time-label,
   .dock-title-row .dock-fav-btn {
     display: none;
   }
   .dock-cover {
-    width: 30px;
-    height: 30px;
+    width: 32px;
+    height: 32px;
+  }
+  .dock-play-btn {
+    width: 32px;
+    height: 32px;
   }
   .dock-center .btn {
     padding: 0 10px;
-    min-height: 36px;
+    min-height: 34px;
     font-size: 12px;
   }
   /* 5-Item Mobile Bottom Navigation (44px+ touch targets & safe area) */
@@ -1026,12 +1170,107 @@ body.distraction-free #btn-cycle-theme {
     width: 32px;
     height: 32px;
   }
+  .dock-left {
+    gap: 6px;
+  }
+  .dock-cover {
+    width: 28px;
+    height: 28px;
+  }
   .dock-center .dock-label-long {
     display: none;
   }
-  .dock-center .btn {
-    padding: 0 8px;
-    font-size: 11.5px;
+}
+
+/* Mobile Portrait Audio Dock Refinement (<= 639px):
+   3 balanced zones (Now Playing · Prev/Play/Next · Music/Ambience/Channels)
+   with lighter glass, integrated 2px progress bar, and progressive disclosure */
+@media (max-width: 639px) {
+  .audio-dock {
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    height: 46px;
+    padding: 0 8px 0 7px;
+    gap: 8px;
+    width: calc(100vw - 24px);
+    border-radius: var(--radius-md);
+    background: var(--surface-glass);
+    border-color: var(--border-hairline);
+    box-shadow: 0 8px 22px rgba(4, 6, 16, 0.24);
+  }
+  [data-theme="light"] .audio-dock {
+    box-shadow: 0 6px 18px rgba(42, 28, 88, 0.1);
+  }
+  .dock-left {
+    gap: 8px;
+  }
+  .dock-cover {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+  }
+  .dock-track-meta {
+    gap: 1px;
+  }
+  .dock-track-title {
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .dock-track-sub {
+    font-size: 10px;
+  }
+  .dock-playback {
+    gap: 2px;
+  }
+  .dock-play-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+  }
+  .dock-transport-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+  }
+  .dock-controls {
+    gap: 0;
+  }
+  /* Master Volume & Mute remain 1-tap away inside Audio Channels (#btn-open-audio-settings) */
+  .dock-right {
+    display: none;
+  }
+  .dock-center {
+    gap: 2px;
+  }
+  .dock-btn-icon {
+    display: block;
+  }
+  .dock-btn-label {
+    display: none;
+  }
+  .dock-center .btn,
+  .dock-center .dock-icon-sm {
+    position: relative;
+    width: 30px;
+    height: 30px;
+    min-height: 30px;
+    padding: 0;
+    border-radius: 9px;
+    background: transparent;
+    border-color: transparent;
+    color: var(--text-secondary);
+  }
+  .dock-center .btn:hover,
+  .dock-center .dock-icon-sm:hover {
+    background: var(--surface-subtle-hover);
+    color: var(--text-primary);
+  }
+  .dock-mixer-count {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1;
   }
 }
 
@@ -1123,22 +1362,36 @@ body.distraction-free #btn-cycle-theme {
   }
 }
 
-/* Ultra-narrow screens & Antigravity narrow split-screen (320px–375px) */
+/* Narrow Mobile Portrait (<= 375px):
+   Progressively disclose Prev/Next so artwork, track title, Play, Music, Ambience & Channels stay clear */
 @media (max-width: 375px) {
-  .dock-track-meta {
-    display: none;
-  }
   .audio-dock {
-    justify-content: space-between;
-    padding: 0 8px;
+    padding: 0 7px;
     gap: 6px;
   }
   .dock-left {
-    flex: 0 0 auto;
+    gap: 7px;
+  }
+  .dock-cover {
+    width: 28px;
+    height: 28px;
+  }
+  .dock-transport-btn {
+    display: none;
+  }
+  .dock-play-btn {
+    width: 30px;
+    height: 30px;
+  }
+  .dock-center .btn,
+  .dock-center .dock-icon-sm {
+    width: 28px;
+    height: 28px;
+    min-height: 28px;
   }
   .method-selector-btn {
-    max-width: 150px;
+    max-width: 124px;
     font-size: 11px;
-    padding: 0 7px;
+    padding: 0 8px;
   }
 }

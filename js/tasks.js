@@ -3,7 +3,7 @@
    ========================================================================== */
 
 import { store, uid } from './store.js';
-import { escapeHTML, showToast } from './ui.js';
+import { escapeHTML, showToast, openPopover, closeAllPopovers } from './ui.js';
 
 const PRIORITY_WEIGHT = { high: 3, medium: 2, low: 1, none: 0 };
 
@@ -13,17 +13,22 @@ export class TasksController {
     this.statusFilter = 'all';
     this.categoryFilter = 'all';
     this.sortBy = 'newest';
+    this._lastQuickAddKey = '';
+    this._lastQuickAddAt = 0;
 
-    this.railListEl = document.getElementById('rail-task-list');
-    this.railForm = document.getElementById('rail-quick-add-form');
-    this.railInput = document.getElementById('rail-task-input');
     this.activePillText = document.getElementById('active-task-pill-text');
     this.activePillBtn = document.getElementById('active-task-pill');
+
+    this.quickListEl = document.getElementById('quick-task-list');
+    this.quickClearBtn = document.getElementById('btn-quick-clear-task');
+    this.quickOpenTasksBtn = document.getElementById('btn-quick-open-tasks');
 
     this.fullListEl = document.getElementById('tasks-full-list');
     this.summaryEl = document.getElementById('tasks-summary-count');
     this.formEl = document.getElementById('task-form');
     this.formHeading = document.getElementById('task-form-heading');
+    this.detailsToggleBtn = document.getElementById('btn-toggle-task-details');
+    this.advancedFieldsEl = document.getElementById('task-advanced-fields');
     this.editIdInput = document.getElementById('task-edit-id');
     this.titleInput = document.getElementById('task-title-input');
     this.catSelect = document.getElementById('task-category-input');
@@ -48,30 +53,71 @@ export class TasksController {
     });
   }
 
+  setDetailsOpen(open) {
+    if (!this.advancedFieldsEl || !this.detailsToggleBtn) return;
+    this.advancedFieldsEl.classList.toggle('hidden', !open);
+    this.detailsToggleBtn.setAttribute('aria-expanded', String(Boolean(open)));
+    this.detailsToggleBtn.textContent = open ? '− Hide details' : '+ Details';
+  }
+
   bindEvents() {
-    this.railForm?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const title = this.railInput.value.trim();
-      if (!title) return;
-      this.addTask({ title, category: 'Work', priority: 'none', targetSessions: 2, notes: '' });
-      this.railInput.value = '';
-    });
-
     this.activePillBtn?.addEventListener('click', () => {
+      this.renderQuickSelector();
+      openPopover('popover-quick-task');
+    });
+
+    this.quickListEl?.addEventListener('click', (e) => {
+      const opt = e.target.closest('[data-quick-select]');
+      if (!opt) return;
+      const id = opt.dataset.quickSelect;
+      store.update((s) => {
+        s.timer.activeTaskId = id;
+      }, 'tasks');
+      const task = store.get().tasks.find((t) => t.id === id);
+      if (task) showToast(`Focusing on: ${task.title}`);
+      closeAllPopovers({ restoreFocus: true });
+    });
+
+    this.quickClearBtn?.addEventListener('click', () => {
+      const hadActive = Boolean(store.get().timer.activeTaskId);
+      if (hadActive) {
+        store.update((s) => {
+          s.timer.activeTaskId = null;
+        }, 'tasks');
+        showToast('Focusing freely without a pinned task.');
+      }
+      closeAllPopovers({ restoreFocus: true });
+    });
+
+    this.quickOpenTasksBtn?.addEventListener('click', () => {
+      closeAllPopovers({ restoreFocus: false });
       this.onSwitchToTasks?.();
     });
 
-    document.getElementById('rail-open-all-tasks')?.addEventListener('click', () => {
-      this.onSwitchToTasks?.();
+    this.detailsToggleBtn?.addEventListener('click', () => {
+      const isHidden = this.advancedFieldsEl?.classList.contains('hidden');
+      this.setDetailsOpen(Boolean(isHidden));
     });
 
     this.formEl?.addEventListener('submit', (e) => {
       e.preventDefault();
       const title = this.titleInput.value.trim();
-      if (!title) return;
+      if (!title) {
+        this.titleInput.value = '';
+        this.titleInput.focus();
+        return;
+      }
 
-      let category = this.catSelect.value || 'Work';
-      const customCat = this.customCatInput.value.trim();
+      const editId = this.editIdInput.value;
+      const now = Date.now();
+      // Guard against rapid duplicate Enter / double-click submits
+      if (!editId && title === this._lastQuickAddKey && now - this._lastQuickAddAt < 350) {
+        return;
+      }
+
+      const detailsOpen = !this.advancedFieldsEl?.classList.contains('hidden');
+      let category = detailsOpen ? (this.catSelect.value || 'Work') : (this.catSelect?.value || 'Work');
+      const customCat = detailsOpen ? this.customCatInput.value.trim() : '';
       if (customCat) {
         category = customCat;
         store.update((s) => {
@@ -82,18 +128,20 @@ export class TasksController {
       const payload = {
         title,
         category,
-        priority: this.prioritySelect.value || 'none',
-        targetSessions: Math.min(20, Math.max(1, Number(this.targetInput.value) || 2)),
-        notes: this.notesInput.value.trim(),
+        priority: detailsOpen ? (this.prioritySelect.value || 'none') : 'none',
+        targetSessions: detailsOpen ? Math.min(20, Math.max(1, Number(this.targetInput.value) || 2)) : 2,
+        notes: detailsOpen ? this.notesInput.value.trim() : '',
       };
 
-      const editId = this.editIdInput.value;
       if (editId) {
         this.updateTask(editId, payload);
         this.resetForm();
       } else {
+        this._lastQuickAddKey = title;
+        this._lastQuickAddAt = now;
         this.addTask(payload);
         this.resetForm();
+        this.titleInput?.focus();
       }
     });
 
@@ -130,7 +178,6 @@ export class TasksController {
       if (action === 'delete') this.deleteTask(id);
     };
 
-    this.railListEl?.addEventListener('click', delegateClick);
     this.fullListEl?.addEventListener('click', delegateClick);
   }
 
@@ -225,6 +272,7 @@ export class TasksController {
     this.formHeading.textContent = 'Edit Task';
     this.submitBtn.textContent = 'Save Changes';
     this.cancelEditBtn.classList.remove('hidden');
+    this.setDetailsOpen(true);
     this.titleInput.focus();
   }
 
@@ -232,9 +280,10 @@ export class TasksController {
     this.editIdInput.value = '';
     this.formEl?.reset();
     if (this.targetInput) this.targetInput.value = 2;
-    if (this.formHeading) this.formHeading.textContent = 'New Task';
+    if (this.formHeading) this.formHeading.textContent = 'Quick Add Task';
     if (this.submitBtn) this.submitBtn.textContent = 'Add Task';
     this.cancelEditBtn?.classList.add('hidden');
+    this.setDetailsOpen(false);
   }
 
   deleteTask(id) {
@@ -326,6 +375,42 @@ export class TasksController {
     `;
   }
 
+  renderQuickSelector() {
+    if (!this.quickListEl) return;
+    const state = store.get();
+    const activeId = state.timer.activeTaskId;
+    const activeTasks = state.tasks
+      .filter((t) => !t.done)
+      .sort((a, b) => Number(b.id === activeId) - Number(a.id === activeId) || (b.createdAt || 0) - (a.createdAt || 0));
+
+    if (this.quickClearBtn) {
+      this.quickClearBtn.textContent = activeId ? 'Clear selection' : 'Continue without a task';
+    }
+
+    if (!activeTasks.length) {
+      this.quickListEl.innerHTML = `<div class="empty-state" style="padding:18px 12px;">No active tasks yet — you can focus freely without one, or add a task in Tasks.</div>`;
+      return;
+    }
+
+    this.quickListEl.innerHTML = activeTasks
+      .map((t) => {
+        const isActive = t.id === activeId;
+        return `
+          <button type="button" class="quick-task-option ${isActive ? 'is-active' : ''}" data-quick-select="${t.id}">
+            <span class="quick-task-option-copy">
+              <span class="quick-task-option-title">${escapeHTML(t.title)}</span>
+              <span class="quick-task-option-meta">
+                <span>${escapeHTML(t.category)}</span>
+                <span class="tabular-nums">${t.completedSessions || 0}/${t.targetSessions || 1} sess</span>
+              </span>
+            </span>
+            <span class="quick-task-option-badge">${isActive ? '★ Active' : 'Select'}</span>
+          </button>
+        `;
+      })
+      .join('');
+  }
+
   render() {
     const state = store.get();
     const activeId = state.timer.activeTaskId;
@@ -344,22 +429,14 @@ export class TasksController {
       this.summaryEl.textContent = `${doneCount} of ${state.tasks.length} completed`;
     }
 
-    // Rail list (top 8 active + recent)
-    if (this.railListEl) {
-      const railTasks = [...state.tasks]
-        .sort((a, b) => Number(a.done) - Number(b.done) || (b.createdAt || 0) - (a.createdAt || 0))
-        .slice(0, 8);
-      this.railListEl.innerHTML = railTasks.length
-        ? railTasks.map((t) => this.renderTaskCard(t, activeId, true)).join('')
-        : `<div class="empty-state">Add a task above to track your focus sessions here.</div>`;
-    }
+    this.renderQuickSelector();
 
     // Full tasks list
     if (this.fullListEl) {
       const filtered = this.getFilteredTasks();
       this.fullListEl.innerHTML = filtered.length
         ? filtered.map((t) => this.renderTaskCard(t, activeId, false)).join('')
-        : `<div class="empty-state">No tasks match this filter yet. Create one on the left to begin.</div>`;
+        : `<div class="empty-state">No tasks match this filter yet. Create one above to begin.</div>`;
     }
   }
 }

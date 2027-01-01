@@ -5,7 +5,7 @@
 
 import { store, uid } from './store.js';
 import { recordFocusSession } from './rewards.js';
-import { showToast } from './ui.js';
+import { showToast, confirmDialog } from './ui.js';
 
 export function formatTime(ms) {
   const totalSec = Math.max(0, Math.ceil(ms / 1000));
@@ -136,7 +136,7 @@ export class TimerController {
     this.emitCompanionState();
   }
 
-  setMode(mode) {
+  async setMode(mode) {
     const state = store.get();
     if (state.timer.mode === mode) return;
     const isActiveSession =
@@ -147,8 +147,21 @@ export class TimerController {
           : state.timer.remainingMs < state.timer.totalMs));
 
     if (isActiveSession) {
-      const ok = window.confirm('Switch focus method and reset your current active session?');
-      if (!ok) return;
+      const modeNames = {
+        pomodoro: 'Pomodoro',
+        deep: 'Deep Focus',
+        long: 'Long Session',
+        custom: 'Custom Timer',
+        stopwatch: 'Stopwatch',
+      };
+      const choice = await confirmDialog({
+        title: 'Switch Focus Method?',
+        description: `Your current active session will be reset if you switch to ${modeNames[mode] || 'another method'}.`,
+        tone: 'standard',
+        confirmLabel: 'Change method',
+        cancelLabel: 'Keep focusing',
+      });
+      if (choice !== 'confirm') return;
     }
 
     store.update((s) => {
@@ -238,20 +251,55 @@ export class TimerController {
     this.emitCompanionState('paused');
   }
 
-  reset() {
+  async reset({ skipConfirm = false } = {}) {
+    if (this._confirmingReset) return;
+
+    const getElapsedMs = (tm) => {
+      const now = Date.now();
+      if (tm.mode === 'stopwatch') {
+        return tm.status === 'running' ? Math.max(0, now - (tm.startTime || now)) : (tm.elapsedMs || 0);
+      }
+      const rem = tm.status === 'running' ? Math.max(0, (tm.endTime || now) - now) : (tm.remainingMs || 0);
+      return Math.max(0, (tm.totalMs || 0) - rem);
+    };
+
+    const initialState = store.get();
+    const initialTimer = initialState.timer;
+    const isActiveFocus =
+      initialTimer.phase === 'focus' &&
+      (initialTimer.status === 'running' || initialTimer.status === 'paused');
+    const initialElapsedMs = isActiveFocus ? getElapsedMs(initialTimer) : 0;
+
+    if (!skipConfirm && isActiveFocus && initialElapsedMs > 0) {
+      this._confirmingReset = true;
+      try {
+        const minsRounded = Math.round((initialElapsedMs / 60000) * 10) / 10;
+        const hasMission = initialState.mission?.status === 'active';
+        const missionNote = hasMission ? ' Your Focus Mission will stay active.' : '';
+        const description =
+          initialElapsedMs >= 60000
+            ? `Resetting will return the timer to its starting duration. Your ${minsRounded}m of elapsed focus time will still be saved.${missionNote}`
+            : `Resetting will return the timer to its starting duration. Sessions under 1 minute are not recorded in your history.${missionNote}`;
+
+        const choice = await confirmDialog({
+          title: 'Reset focus session?',
+          description,
+          tone: 'standard',
+          confirmLabel: 'Reset session',
+          cancelLabel: 'Keep session',
+        });
+        if (choice !== 'confirm') return;
+      } finally {
+        this._confirmingReset = false;
+      }
+    }
+
     // If stopping a focus session early after >= 1 minute of actual focus,
     // record ONLY actual elapsed focus duration (completed: false so Completed Sessions stays accurate!)
     const state = store.get();
     const t = state.timer;
     if (t.phase === 'focus' && (t.status === 'running' || t.status === 'paused') && t.sessionId) {
-      const now = Date.now();
-      let actualElapsedMs = 0;
-      if (t.mode === 'stopwatch') {
-        actualElapsedMs = t.status === 'running' ? Math.max(0, now - (t.startTime || now)) : (t.elapsedMs || 0);
-      } else {
-        const rem = t.status === 'running' ? Math.max(0, (t.endTime || now) - now) : (t.remainingMs || 0);
-        actualElapsedMs = Math.max(0, (t.totalMs || 0) - rem);
-      }
+      const actualElapsedMs = getElapsedMs(t);
       const actualMinutes = actualElapsedMs / 60000;
       if (actualMinutes >= 1) {
         const activeTask = state.tasks.find((task) => task.id === t.activeTaskId);
@@ -531,7 +579,10 @@ export class TimerController {
   renderDigitsOnly() {
     const t = store.get().timer;
     const displayStr = t.mode === 'stopwatch' ? formatTime(t.elapsedMs) : formatTime(t.remainingMs);
-    if (this.displayEl) this.displayEl.textContent = displayStr;
+    if (this.displayEl && displayStr !== this._lastDisplayStr) {
+      this._lastDisplayStr = displayStr;
+      this.displayEl.textContent = displayStr;
+    }
 
     if (this.progressEl) {
       let pct = 0;
@@ -540,12 +591,20 @@ export class TimerController {
       } else if (t.totalMs > 0) {
         pct = Math.min(100, Math.max(0, ((t.totalMs - t.remainingMs) / t.totalMs) * 100));
       }
-      this.progressEl.style.width = `${pct}%`;
+      const pctStr = `${pct.toFixed(2)}%`;
+      if (pctStr !== this._lastProgressStr) {
+        this._lastProgressStr = pctStr;
+        this.progressEl.style.width = pctStr;
+      }
     }
 
-    document.title = t.status === 'running'
+    const nextTitle = t.status === 'running'
       ? `${displayStr} · Noctelle`
       : 'Noctelle — Cozy Study Sanctuary';
+    if (nextTitle !== this._lastDocTitle) {
+      this._lastDocTitle = nextTitle;
+      document.title = nextTitle;
+    }
   }
 
   render() {
@@ -558,17 +617,26 @@ export class TimerController {
       tab.setAttribute('aria-checked', String(active));
     });
 
-    // Update Focus Method Selector trigger label & option durations
+    // Update Focus Method Selector trigger label (clean method name) & dropdown option durations
     const methodLabelEl = document.getElementById('focus-method-label');
+    const methodBtnEl = document.getElementById('btn-focus-method');
     const st = state.settings;
     const labels = {
-      pomodoro: `Pomodoro · ${st.pomodoroFocus}/${st.pomodoroBreak}m`,
-      deep: `Deep Focus · ${st.deepFocus}/${st.deepBreak}m`,
-      long: `Long · ${st.longSession}m`,
-      custom: `Custom · ${st.customFocus}/${st.customBreak}m`,
+      pomodoro: 'Pomodoro',
+      deep: 'Deep Focus',
+      long: 'Long Session',
+      custom: 'Custom',
       stopwatch: 'Stopwatch',
     };
+    const tooltips = {
+      pomodoro: `Pomodoro · ${st.pomodoroFocus}/${st.pomodoroBreak}m`,
+      deep: `Deep Focus · ${st.deepFocus}/${st.deepBreak}m`,
+      long: `Long Session · ${st.longSession}m`,
+      custom: `Custom · ${st.customFocus}/${st.customBreak}m`,
+      stopwatch: 'Stopwatch · Open-ended',
+    };
     if (methodLabelEl) methodLabelEl.textContent = labels[t.mode] || 'Pomodoro';
+    if (methodBtnEl) methodBtnEl.title = tooltips[t.mode] || 'Select focus method';
 
     const durMap = {
       pomodoro: `${st.pomodoroFocus}m / ${st.pomodoroBreak}m`,

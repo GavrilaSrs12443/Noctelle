@@ -5,7 +5,7 @@
 import { store, todayKey } from './store.js';
 import { MILESTONES, getCompanionById, normalizeCompanionId } from './rewards.js';
 import { computeBondInfo } from './journey.js';
-import { escapeHTML, showToast } from './ui.js';
+import { escapeHTML, showToast, confirmDialog } from './ui.js';
 
 function getHistoryPeriodStart(period) {
   const now = new Date();
@@ -49,13 +49,19 @@ export class StatsController {
       this.render();
     });
 
-    this.historyEl?.addEventListener('click', (e) => {
+    this.historyEl?.addEventListener('click', async (e) => {
       const delBtn = e.target.closest('[data-delete-session]');
       if (!delBtn) return;
       const sessId = delBtn.dataset.deleteSession;
       if (!sessId) return;
-      const ok = window.confirm('Delete this focus session from your history? Statistics and Journey totals will recalculate.');
-      if (!ok) return;
+      const choice = await confirmDialog({
+        title: 'Delete Focus Session?',
+        description: 'This session will be removed from your history, and your Statistics and Journey totals will recalculate.',
+        tone: 'destructive',
+        confirmLabel: 'Delete session',
+        cancelLabel: 'Cancel',
+      });
+      if (choice !== 'confirm') return;
 
       store.update((s) => {
         const idx = (s.sessions || []).findIndex((x) => x.id === sessId);

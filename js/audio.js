@@ -884,6 +884,36 @@ export class AudioEngine {
     this.updateActiveAmbienceCount();
   }
 
+  applySoundscapePreset(presetId) {
+    const SOUNDSCAPES = {
+      'rainy-midnight': { label: 'Rainy Midnight', ambience: { rain: 0.55, fireplace: 0, ocean: 0, 'night-forest': 0.28 } },
+      'cozy-hearth': { label: 'Cozy Hearth', ambience: { rain: 0.24, fireplace: 0.6, ocean: 0, 'night-forest': 0 } },
+      'ocean-breeze': { label: 'Ocean Breeze', ambience: { rain: 0, fireplace: 0, ocean: 0.55, 'night-forest': 0.22 } },
+      'quiet-sanctuary': { label: 'Quiet Sanctuary', ambience: { rain: 0, fireplace: 0, ocean: 0, 'night-forest': 0 } },
+    };
+    const preset = SOUNDSCAPES[presetId];
+    if (!preset) return;
+    this.applyAmbienceMap(preset.ambience, true);
+    showToast(`Soundscape: ${preset.label}`);
+  }
+
+  applyAmbienceMap(ambienceMap = {}, allowStart = true) {
+    store.update((s) => {
+      if (!s.audio.ambience) s.audio.ambience = {};
+      for (const amb of this.ambienceCatalog) {
+        const v = Number(ambienceMap[amb.id]);
+        s.audio.ambience[amb.id] = Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0;
+      }
+      if (allowStart && Object.values(s.audio.ambience).some((v) => v > 0.005)) {
+        s.audio.ambienceEnabled = true;
+      }
+    }, 'audio');
+    this.applyVolumes({ allowStart });
+    this.renderMixer();
+    this.updateActiveAmbienceCount();
+    this.renderChannelControls();
+  }
+
   updateActiveAmbienceCount() {
     const a = store.get().audio;
     const amb = a.ambience || {};
@@ -1197,6 +1227,11 @@ export class AudioEngine {
     });
 
     document.getElementById('btn-mixer-clear')?.addEventListener('click', () => this.clearAllAmbience());
+    document.getElementById('soundscape-preset-bar')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-soundscape]');
+      if (!btn) return;
+      this.applySoundscapePreset(btn.dataset.soundscape);
+    });
 
     // 4 Library Tabs: Originals, Favorites, Local, YouTube
     document.querySelectorAll('[data-music-tab]').forEach((tab) => {
@@ -1262,7 +1297,11 @@ export class AudioEngine {
     const dockFav = document.getElementById('dock-fav-btn');
 
     if (dockCover) dockCover.src = coverSrc;
-    if (titleEl) titleEl.textContent = track?.title || 'Under the Aurora';
+    if (titleEl) {
+      const displayTitle = track?.title || 'Under the Aurora';
+      titleEl.textContent = displayTitle;
+      titleEl.title = displayTitle;
+    }
     if (subEl) subEl.textContent = `${track?.artist || 'Noctelle Originals'}`;
     if (sourceEl) sourceEl.textContent = sourceBadge;
     if (dockIcon) dockIcon.innerHTML = playSvg;
@@ -1305,6 +1344,11 @@ export class AudioEngine {
     }
 
     const permille = dur > 0 ? Math.min(1000, Math.round((cur / dur) * 1000)) : 0;
+
+    const dockEl = document.getElementById('audio-dock');
+    if (dockEl) {
+      dockEl.style.setProperty('--dock-progress', `${(permille / 10).toFixed(2)}%`);
+    }
 
     const dockSeek = document.getElementById('dock-seek-slider');
     const expSeek = document.getElementById('exp-seek-slider');

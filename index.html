@@ -48,7 +48,7 @@
   <div id="focus-companion-stage" class="companion-in-room">
     <button id="focus-companion-btn" class="companion-canvas-btn" title="Pet your companion" aria-label="Interact with your focus companion">
       <div class="companion-ground-shadow" aria-hidden="true"></div>
-      <img id="focus-companion-preview-img" class="companion-preview-img" src="./assets/companion/cat-idle-preview.png" alt="" decoding="async" />
+      <img id="focus-companion-preview-img" class="companion-preview-img" src="./assets/companion/lunar-cat/cat-idle-preview.png" alt="" decoding="async" />
       <canvas id="focus-companion-canvas" width="560" height="420"></canvas>
     </button>
     <button id="focus-companion-status-btn" class="companion-status-line" data-view="companion" title="View Mission & Companion">
@@ -137,8 +137,13 @@
 
     <!-- Integrated Floating Focus Timer Widget (Compact / Expanded / Draggable) -->
     <section id="timer-widget" class="timer-widget" aria-label="Focus timer widget">
-      <div id="timer-drag-handle" class="timer-widget-header" title="Drag to reposition timer widget">
+      <div id="timer-drag-handle" class="timer-widget-header" title="Drag to move timer (double-click to reset position)">
         <div class="timer-phase-row">
+          <svg class="timer-drag-grip" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true">
+            <circle cx="2.5" cy="2.5" r="1.15"/><circle cx="7.5" cy="2.5" r="1.15"/>
+            <circle cx="2.5" cy="7" r="1.15"/><circle cx="7.5" cy="7" r="1.15"/>
+            <circle cx="2.5" cy="11.5" r="1.15"/><circle cx="7.5" cy="11.5" r="1.15"/>
+          </svg>
           <span id="timer-phase-badge" class="phase-badge">
             <span class="phase-dot" aria-hidden="true"></span>
             <span id="timer-phase-text">Focus Session</span>
@@ -146,8 +151,8 @@
           <span id="timer-cycle-text" class="timer-meta-row">1/4</span>
         </div>
         <div class="timer-widget-tools">
-          <button id="btn-focus-method" class="method-selector-btn" aria-expanded="false" aria-controls="timer-expanded-panel" title="Select focus method">
-            <span id="focus-method-label">Pomodoro · 25/5m</span>
+          <button id="btn-focus-method" class="method-selector-btn" aria-expanded="false" aria-controls="timer-expanded-panel" title="Pomodoro · 25/5m">
+            <span id="focus-method-label">Pomodoro</span>
             <span class="method-caret" aria-hidden="true">▾</span>
           </button>
         </div>
@@ -173,8 +178,11 @@
       <!-- Active Mission Total Progress (separate from single-session countdown!) -->
       <div id="widget-mission-strip" class="widget-mission-strip">
         <button id="btn-open-mission-setup" class="mission-launch-btn" data-view="companion">
-          <span>✦ Start Focus Mission</span>
-          <span class="setting-desc">Set target &amp; pick companion</span>
+          <span class="mission-launch-copy">
+            <span class="mission-launch-title">✦ Start Focus Mission</span>
+            <span class="mission-launch-desc">Set target &amp; pick companion</span>
+          </span>
+          <span class="mission-launch-arrow" aria-hidden="true">›</span>
         </button>
         <div id="widget-mission-active" class="widget-mission-active hidden">
           <div class="widget-mission-head">
@@ -193,7 +201,7 @@
 
       <!-- Compact Footer: Active Task + Daily Goal -->
       <div class="timer-footer-row">
-        <button id="active-task-pill" class="active-task-pill" title="Click to choose active task">
+        <button id="active-task-pill" class="active-task-pill" title="Click to choose active task" aria-haspopup="dialog" aria-controls="popover-quick-task" aria-expanded="false">
           <span class="task-dot" aria-hidden="true"></span>
           <span id="active-task-pill-text" class="active-task-pill-text">Select Task</span>
         </button>
@@ -231,6 +239,19 @@
               <div id="room-lighting-swatches" class="swatch-row"></div>
             </div>
           </div>
+
+          <div class="panel-surface form-stack" style="margin-top: 14px;">
+            <div>
+              <h3 class="popover-title">Sanctuary Presets</h3>
+              <p class="setting-desc">Save your favorite room, lighting, companion, and soundscape combinations.</p>
+            </div>
+            <form id="sanctuary-preset-form" style="display:flex; gap:8px;">
+              <label for="sanctuary-preset-name" class="sr-only">Preset name</label>
+              <input id="sanctuary-preset-name" class="input" type="text" maxlength="40" placeholder="e.g., Rainy Midnight Study" autocomplete="off" />
+              <button type="submit" class="btn btn-primary btn-sm" style="flex-shrink:0;">Save Current</button>
+            </form>
+            <div id="sanctuary-presets-list" class="sanctuary-presets-list"></div>
+          </div>
         </section>
 
         <!-- ==================== PANEL: TASKS ==================== -->
@@ -240,45 +261,48 @@
           </div>
           <div class="tasks-layout">
             <div class="panel-surface">
-              <h3 id="task-form-heading" class="popover-title" style="margin-bottom: 12px;">New Task</h3>
+              <div class="task-form-head">
+                <h3 id="task-form-heading" class="popover-title">Quick Add Task</h3>
+                <button type="button" id="btn-toggle-task-details" class="btn btn-tertiary btn-sm" aria-expanded="false" aria-controls="task-advanced-fields">+ Details</button>
+              </div>
               <form id="task-form" class="form-stack">
                 <input type="hidden" id="task-edit-id" value="" />
-                <div class="field-group">
-                  <label class="field-label" for="task-title-input">Title</label>
-                  <input id="task-title-input" class="input" type="text" placeholder="e.g., Draft chapter outline" maxlength="140" required />
+                <div class="task-quick-row">
+                  <label class="sr-only" for="task-title-input">Task title</label>
+                  <input id="task-title-input" class="input" type="text" placeholder="Add a focus task… (press Enter)" maxlength="140" autocomplete="off" required />
+                  <button type="submit" id="task-submit-btn" class="btn btn-primary btn-sm">Add Task</button>
+                  <button type="button" id="task-cancel-edit-btn" class="btn btn-tertiary btn-sm hidden">Cancel</button>
                 </div>
-                <div class="field-row">
-                  <div class="field-group">
-                    <label class="field-label" for="task-category-input">Category</label>
-                    <select id="task-category-input" class="select"></select>
+                <div id="task-advanced-fields" class="task-advanced-fields hidden">
+                  <div class="field-row">
+                    <div class="field-group">
+                      <label class="field-label" for="task-category-input">Category</label>
+                      <select id="task-category-input" class="select"></select>
+                    </div>
+                    <div class="field-group">
+                      <label class="field-label" for="task-priority-input">Priority</label>
+                      <select id="task-priority-input" class="select">
+                        <option value="none">Optional</option>
+                        <option value="low">Low</option>
+                        <option value="medium">Medium</option>
+                        <option value="high">High</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="field-row">
+                    <div class="field-group">
+                      <label class="field-label" for="task-target-input">Target Sessions</label>
+                      <input id="task-target-input" class="input" type="number" min="1" max="20" value="2" />
+                    </div>
+                    <div class="field-group">
+                      <label class="field-label" for="task-custom-cat-input">New Category</label>
+                      <input id="task-custom-cat-input" class="input" type="text" placeholder="Optional custom" maxlength="24" />
+                    </div>
                   </div>
                   <div class="field-group">
-                    <label class="field-label" for="task-priority-input">Priority</label>
-                    <select id="task-priority-input" class="select">
-                      <option value="none">Optional</option>
-                      <option value="low">Low</option>
-                      <option value="medium">Medium</option>
-                      <option value="high">High</option>
-                    </select>
+                    <label class="field-label" for="task-notes-input">Notes (optional)</label>
+                    <textarea id="task-notes-input" class="textarea" placeholder="Key links, pages, or reminders..."></textarea>
                   </div>
-                </div>
-                <div class="field-row">
-                  <div class="field-group">
-                    <label class="field-label" for="task-target-input">Target Sessions</label>
-                    <input id="task-target-input" class="input" type="number" min="1" max="20" value="2" />
-                  </div>
-                  <div class="field-group">
-                    <label class="field-label" for="task-custom-cat-input">New Category</label>
-                    <input id="task-custom-cat-input" class="input" type="text" placeholder="Optional custom" maxlength="24" />
-                  </div>
-                </div>
-                <div class="field-group">
-                  <label class="field-label" for="task-notes-input">Notes (optional)</label>
-                  <textarea id="task-notes-input" class="textarea" placeholder="Key links, pages, or reminders..."></textarea>
-                </div>
-                <div style="display:flex; gap:8px;">
-                  <button type="submit" id="task-submit-btn" class="btn btn-primary" style="flex:1;">Add Task</button>
-                  <button type="button" id="task-cancel-edit-btn" class="btn btn-tertiary hidden">Cancel</button>
                 </div>
               </form>
             </div>
@@ -308,10 +332,68 @@
         </section>
 
         <!-- ==================== PANEL: MISSION & COMPANION ==================== -->
-        <section id="view-companion" class="view-section" aria-label="Focus Mission and Companion">
+        <section id="view-companion" class="view-section" aria-label="Companion Sanctuary and Focus Mission">
           <div id="room-focus-notice" class="setting-desc"></div>
-          <div class="companion-room-layout">
-            <!-- Mission Setup / Active Mission Progress Card -->
+
+          <!-- Lightweight Companion Sub-Tabs (reuses Room Library tab pattern) -->
+          <div id="companion-subtabs" class="room-cat-tabs companion-subtabs" role="tablist" aria-label="Companion sanctuary sections">
+            <button type="button" class="room-cat-tab active" role="tab" aria-selected="true" aria-controls="companion-panel-overview" data-comp-tab="overview">My Companion</button>
+            <button type="button" class="room-cat-tab" role="tab" aria-selected="false" aria-controls="companion-panel-roster" data-comp-tab="roster">Roster</button>
+            <button type="button" class="room-cat-tab" role="tab" aria-selected="false" aria-controls="companion-panel-mission" data-comp-tab="mission">Mission</button>
+          </div>
+
+          <!-- TAB 1: MY COMPANION (Identity, Bond Summary, Playground, Interactions & Rename) -->
+          <div id="companion-panel-overview" class="companion-tab-panel" role="tabpanel">
+            <div class="room-stage-panel">
+              <div id="room-canvas-wrap" class="room-canvas-wrap" role="button" tabindex="0" aria-label="Pet your companion">
+                <img id="room-companion-preview-img" class="room-preview-img" src="./assets/companion/lunar-cat/cat-idle-preview.png" alt="Lunar Cat" decoding="async" />
+                <canvas id="room-companion-canvas" width="960" height="720"></canvas>
+              </div>
+              <div class="companion-identity-head">
+                <div id="room-companion-title" class="companion-identity-title">Lumi · Lunar Cat</div>
+                <span id="companion-bond-chip" class="companion-bond-chip">Lv. 1 · New Friend</span>
+              </div>
+              <p id="room-state-caption" class="setting-desc" style="text-align:center;">Resting peacefully in your sanctuary.</p>
+              <div class="playground-actions">
+                <button class="btn btn-primary btn-sm" data-companion-action="pet">Pet</button>
+                <button class="btn btn-secondary btn-sm" data-companion-action="play">Play Together</button>
+                <button class="btn btn-secondary btn-sm" data-companion-action="call">Call</button>
+                <button class="btn btn-secondary btn-sm" data-companion-action="rest">Rest Together</button>
+                <button class="btn btn-secondary btn-sm" data-companion-action="greet">Greet</button>
+              </div>
+              <div class="playground-actions-secondary">
+                <button class="btn btn-tertiary btn-sm" data-companion-action="toy">Use Toy</button>
+                <button class="btn btn-tertiary btn-sm" data-companion-action="treat">Give Treat</button>
+              </div>
+            </div>
+
+            <div class="panel-surface form-stack">
+              <div class="companion-rename-head">
+                <h3 class="popover-title" style="font-size:14px;">Companion Name</h3>
+                <button id="btn-goto-journey" type="button" class="btn btn-tertiary btn-sm">Open My Journey</button>
+              </div>
+              <form id="companion-rename-form" style="display:flex; gap:8px;">
+                <label for="companion-name-input" class="sr-only">Companion name</label>
+                <input id="companion-name-input" class="input" type="text" maxlength="24" placeholder="Name your companion" />
+                <button type="submit" class="btn btn-primary btn-sm">Save Name</button>
+              </form>
+            </div>
+          </div>
+
+          <!-- TAB 2: ROSTER (8 Official Companions + Mission Lock Notice) -->
+          <div id="companion-panel-roster" class="companion-tab-panel hidden" role="tabpanel">
+            <div class="panel-surface form-stack">
+              <div class="companion-rename-head">
+                <h3 class="popover-title">Companion Roster</h3>
+                <span class="setting-desc">8 companions · all free</span>
+              </div>
+              <div id="companion-lock-notice" class="mission-lock-banner hidden"></div>
+              <div id="companion-roster" class="companion-roster"></div>
+            </div>
+          </div>
+
+          <!-- TAB 3: FOCUS MISSION (Setup, Active Mission & Completed Missions) -->
+          <div id="companion-panel-mission" class="companion-tab-panel hidden" role="tabpanel">
             <div class="panel-surface form-stack">
               <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
                 <h3 id="mission-card-heading" class="popover-title">Focus Mission</h3>
@@ -376,48 +458,6 @@
                 </div>
                 <button type="submit" class="btn btn-primary">Start Mission</button>
               </form>
-            </div>
-
-            <!-- Companion Playground Preview -->
-            <div class="room-stage-panel">
-              <div id="room-canvas-wrap" class="room-canvas-wrap" role="button" tabindex="0" aria-label="Pet your companion">
-                <img id="room-companion-preview-img" class="room-preview-img" src="./assets/companion/cat-idle-preview.png" alt="Lunar Cat" decoding="async" />
-                <canvas id="room-companion-canvas" width="960" height="720"></canvas>
-              </div>
-              <div id="room-companion-title" style="font-weight:600; font-size:14px; color:var(--text-primary);">Lumi · Lunar Cat</div>
-              <div class="playground-actions">
-                <button class="btn btn-primary btn-sm" data-companion-action="pet">Pet</button>
-                <button class="btn btn-secondary btn-sm" data-companion-action="play">Play Together</button>
-                <button class="btn btn-secondary btn-sm" data-companion-action="call">Call</button>
-                <button class="btn btn-secondary btn-sm" data-companion-action="rest">Rest Together</button>
-                <button class="btn btn-secondary btn-sm" data-companion-action="greet">Greet</button>
-              </div>
-              <div class="playground-actions-secondary">
-                <button class="btn btn-tertiary btn-sm" data-companion-action="toy">Use Toy</button>
-                <button class="btn btn-tertiary btn-sm" data-companion-action="treat">Give Treat</button>
-              </div>
-              <p id="room-state-caption" class="setting-desc">Your chosen companion stays with you until the mission is complete or ended.</p>
-            </div>
-
-            <!-- Companion Selection & Locking Notice -->
-            <div class="panel-surface form-stack">
-              <h3 class="popover-title">Companion &amp; Name</h3>
-              <div id="companion-lock-notice" class="mission-lock-banner hidden"></div>
-              <form id="companion-rename-form" style="display:flex; gap:8px;">
-                <label for="companion-name-input" class="sr-only">Companion name</label>
-                <input id="companion-name-input" class="input" type="text" maxlength="24" placeholder="Name your companion" />
-                <button type="submit" class="btn btn-primary btn-sm">Save Name</button>
-              </form>
-              <div id="companion-roster" class="companion-roster"></div>
-            </div>
-
-            <!-- Compact Owned Gear Inventory & Journey Shortcut -->
-            <div class="panel-surface form-stack">
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-                <h3 class="popover-title">Owned Gear</h3>
-                <button id="btn-goto-journey" class="btn btn-tertiary btn-sm">Open My Journey</button>
-              </div>
-              <div id="owned-gear-list" class="owned-gear-grid"></div>
             </div>
 
             <div class="panel-surface form-stack">
@@ -558,6 +598,39 @@
                 <div><div class="setting-title">Performance Mode</div><div class="setting-desc">Disables blur and heavy canvas particles</div></div>
                 <button id="toggle-performance" class="toggle" role="switch" aria-checked="false" aria-label="Performance mode"></button>
               </div>
+              <div class="setting-row">
+                <div>
+                  <div class="setting-title">Focus Timer Position</div>
+                  <div class="setting-desc">Drag header on desktop, double-click it, or choose a corner</div>
+                </div>
+                <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                  <select id="set-timer-position" class="select" style="width:136px; min-height:34px; padding:4px 10px; font-size:12.5px;" aria-label="Focus timer widget position">
+                    <option value="default">Default (Top Right)</option>
+                    <option value="top-left">Top Left</option>
+                    <option value="bottom-right">Bottom Right</option>
+                    <option value="custom" hidden>Custom (Dragged)</option>
+                  </select>
+                  <button id="btn-reset-timer-pos" class="btn btn-secondary btn-sm" title="Return Focus Timer widget to default top-right position">Reset</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <div class="setting-title">Welcome Guide</div>
+                  <div class="setting-desc">Quick overview of Noctelle's rooms, companions, timer &amp; audio</div>
+                </div>
+                <button id="btn-replay-onboarding" type="button" class="btn btn-secondary btn-sm">View Guide</button>
+              </div>
+            </div>
+
+            <div class="panel-surface desktop-only-card">
+              <h3 class="popover-title" style="margin-bottom:10px;">Keyboard Shortcuts</h3>
+              <div class="shortcut-list">
+                <div class="shortcut-row"><span>Start or pause focus timer (on Focus view)</span><kbd class="shortcut-kbd">Space</kbd></div>
+                <div class="shortcut-row"><span>Toggle Distraction-Free Mode</span><kbd class="shortcut-kbd">D</kbd></div>
+                <div class="shortcut-row"><span>Toggle Browser Fullscreen</span><kbd class="shortcut-kbd">F</kbd></div>
+                <div class="shortcut-row"><span>Close topmost dialog, popover, or drawer</span><kbd class="shortcut-kbd">Esc</kbd></div>
+                <div class="shortcut-row"><span>Reset dragged timer position</span><kbd class="shortcut-kbd">Double-click header</kbd></div>
+              </div>
             </div>
 
             <div class="panel-surface">
@@ -604,28 +677,18 @@
       </main>
     </aside>
 
-    <!-- Bottom Centered Media Dock (Compact Mini-Player with Real Artwork & Seek) -->
-    <footer class="audio-dock" aria-label="Music and ambient sound controls">
+    <!-- Bottom Centered Media Dock (3-Zone Spatial Layout: Now Playing · Playback · Audio Access) -->
+    <footer id="audio-dock" class="audio-dock" aria-label="Music and ambient sound controls" style="--dock-progress: 0%;">
+      <!-- Left: Now Playing -->
       <div class="dock-left">
         <img id="dock-cover-img" class="dock-cover" src="./assets/audio/covers/under-the-aurora.webp" alt="" />
-        <button id="dock-music-toggle" class="icon-btn" title="Play or pause music" aria-label="Play or pause music">
-          <svg id="dock-play-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7Z"/></svg>
-        </button>
-        <div class="dock-transport-sub">
-          <button id="dock-prev" class="icon-btn" title="Previous track" aria-label="Previous track" style="width:30px; height:30px;">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 20L9 12l10-8v16zM5 19V5"/></svg>
-          </button>
-          <button id="dock-next" class="icon-btn" title="Next track" aria-label="Next track" style="width:30px; height:30px;">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4l10 8-10 8V4zM19 5v14"/></svg>
-          </button>
-        </div>
         <div class="dock-track-meta">
           <div class="dock-title-row">
-            <span id="dock-track-title" class="dock-track-title">Under the Aurora</span>
-            <span id="dock-source-badge" class="dock-source-badge">Originals</span>
+            <span id="dock-track-title" class="dock-track-title" title="Under the Aurora">Under the Aurora</span>
             <button id="dock-fav-btn" class="dock-fav-btn" title="Save to Favorites" aria-label="Toggle favorite" aria-pressed="false">♥</button>
           </div>
           <div class="dock-seek-row">
+            <span id="dock-source-badge" class="dock-source-badge">Originals</span>
             <span id="dock-track-sub" class="dock-track-sub">Noctelle Originals</span>
             <span id="dock-time-label" class="dock-time-label tabular-nums">0:00 / 1:30</span>
           </div>
@@ -633,27 +696,45 @@
         </div>
       </div>
 
-      <div class="dock-center">
-        <button id="btn-open-music" class="btn btn-secondary btn-sm" title="Open Music Library">
-          <span>Music<span class="dock-label-long"> Library</span></span>
+      <!-- Center: Playback Controls -->
+      <div class="dock-playback" role="group" aria-label="Playback controls">
+        <button id="dock-prev" class="icon-btn dock-transport-btn" title="Previous track" aria-label="Previous track">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 20L9 12l10-8v16zM5 19V5"/></svg>
         </button>
-        <button id="btn-open-mixer" class="btn btn-secondary btn-sm" title="Open Ambient Sound Mixer">
-          <span>Ambience</span>
-          <span id="mixer-active-count" class="tabular-nums" style="color:var(--accent-moonlight);"></span>
+        <button id="dock-music-toggle" class="icon-btn dock-play-btn" title="Play or pause music" aria-label="Play or pause music">
+          <svg id="dock-play-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7Z"/></svg>
         </button>
-        <button id="btn-open-audio-settings" class="icon-btn" title="Audio Channel Settings (Music, Ambience, SFX)" aria-label="Audio channel settings" style="width:34px; height:34px;">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+        <button id="dock-next" class="icon-btn dock-transport-btn" title="Next track" aria-label="Next track">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4l10 8-10 8V4zM19 5v14"/></svg>
         </button>
       </div>
 
-      <div class="dock-right">
-        <div class="dock-volume-wrap">
-          <label for="master-volume-slider" class="sr-only">Master volume</label>
-          <input id="master-volume-slider" class="slider" type="range" min="0" max="100" value="75" />
+      <!-- Right: Audio Access (Music Library, Ambience, Channels & Volume) -->
+      <div class="dock-controls">
+        <div class="dock-center">
+          <button id="btn-open-music" class="btn btn-secondary btn-sm" title="Open Music Library" aria-label="Open Music Library" aria-haspopup="dialog" aria-controls="popover-music" aria-expanded="false">
+            <svg class="dock-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            <span class="dock-btn-label">Music<span class="dock-label-long"> Library</span></span>
+          </button>
+          <button id="btn-open-mixer" class="btn btn-secondary btn-sm" title="Open Ambient Sound Mixer" aria-label="Open Ambient Sound Mixer" aria-haspopup="dialog" aria-controls="popover-mixer" aria-expanded="false">
+            <svg class="dock-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+            <span class="dock-btn-label">Ambience</span>
+            <span id="mixer-active-count" class="dock-mixer-count tabular-nums" style="color:var(--accent-moonlight);"></span>
+          </button>
+          <button id="btn-open-audio-settings" class="icon-btn dock-icon-sm" title="Audio Channel Settings (Music, Ambience, SFX)" aria-label="Audio channel settings" aria-haspopup="dialog" aria-controls="popover-audio-settings" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+          </button>
         </div>
-        <button id="btn-master-mute" class="icon-btn" title="Mute all audio" aria-label="Mute all audio" aria-pressed="false" style="width:34px; height:34px;">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
-        </button>
+
+        <div class="dock-right">
+          <div class="dock-volume-wrap">
+            <label for="master-volume-slider" class="sr-only">Master volume</label>
+            <input id="master-volume-slider" class="slider" type="range" min="0" max="100" value="75" />
+          </div>
+          <button id="btn-master-mute" class="icon-btn dock-icon-sm" title="Mute all audio" aria-label="Mute all audio" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          </button>
+        </div>
       </div>
     </footer>
 
@@ -675,7 +756,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 20c4.5 0 8-3 8-7.5 0-2.5-1.1-4.8-2.5-6.5L19 3l-3.5 1.5C14.4 4.2 13.2 4 12 4s-2.4.2-3.5.5L5 3l1.5 3C5.1 7.7 4 10 4 12.5 4 17 7.5 20 12 20Z"/></svg>
         <span>Pet</span>
       </button>
-      <button id="btn-mobile-more" class="nav-btn" aria-haspopup="dialog" aria-expanded="false">
+      <button id="btn-mobile-more" class="nav-btn" aria-haspopup="dialog" aria-controls="popover-more" aria-expanded="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
         <span>More</span>
       </button>
@@ -725,6 +806,24 @@
     </div>
   </div>
 
+  <!-- ==================== QUICK TASK SELECTOR POPOVER (Phase 07) ==================== -->
+  <div id="popover-quick-task" class="popover-backdrop center-modal hidden" role="dialog" aria-modal="true" aria-labelledby="quick-task-modal-title">
+    <div class="popover-panel quick-task-panel">
+      <div class="popover-header">
+        <div>
+          <h3 id="quick-task-modal-title" class="popover-title">Select Focus Task</h3>
+          <p class="setting-desc">Optional — focus with a task or freely without one.</p>
+        </div>
+        <button class="icon-btn" data-close-popover aria-label="Close task selector">✕</button>
+      </div>
+      <div id="quick-task-list" class="quick-task-list"></div>
+      <div class="quick-task-footer">
+        <button id="btn-quick-clear-task" type="button" class="btn btn-tertiary btn-sm">Continue without a task</button>
+        <button id="btn-quick-open-tasks" type="button" class="btn btn-secondary btn-sm">Manage Tasks</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== MOBILE MORE MENU SHEET ==================== -->
   <div id="popover-more" class="popover-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="more-menu-title">
     <div class="popover-panel" style="max-width:400px;">
@@ -745,6 +844,24 @@
           <span>Settings &amp; Backup</span>
           <span class="setting-desc">Timer intervals, theme &amp; JSON</span>
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== REUSABLE ACCESSIBLE CONFIRMATION DIALOG ==================== -->
+  <div id="confirm-dialog-backdrop" class="confirm-backdrop hidden" aria-hidden="true">
+    <div id="confirm-dialog-panel" class="confirm-dialog-panel" role="dialog" aria-modal="true" aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-desc">
+      <div class="confirm-dialog-head">
+        <div id="confirm-dialog-icon" class="confirm-dialog-icon" aria-hidden="true"></div>
+        <div class="confirm-dialog-copy">
+          <h3 id="confirm-dialog-title" class="confirm-dialog-title">Confirm Action</h3>
+          <p id="confirm-dialog-desc" class="confirm-dialog-desc"></p>
+        </div>
+      </div>
+      <div id="confirm-dialog-actions" class="confirm-dialog-actions">
+        <button id="confirm-dialog-cancel" type="button" class="btn btn-secondary btn-sm">Cancel</button>
+        <button id="confirm-dialog-extra" type="button" class="btn btn-primary btn-sm hidden"></button>
+        <button id="confirm-dialog-confirm" type="button" class="btn btn-primary btn-sm">Confirm</button>
       </div>
     </div>
   </div>
@@ -783,6 +900,53 @@
     </div>
   </div>
 
+  <!-- ==================== OPTIONAL WELCOME ONBOARDING (Phase 10) ==================== -->
+  <div id="popover-onboarding" class="popover-backdrop center-modal hidden" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
+    <div class="popover-panel onboarding-panel">
+      <div class="popover-header" style="margin-bottom:4px;">
+        <div>
+          <h2 id="onboarding-title" class="popover-title">Welcome to Noctelle</h2>
+          <p class="setting-desc">Focus together. Rest together. Move at your own pace.</p>
+        </div>
+        <button id="btn-onboarding-close" type="button" class="icon-btn" aria-label="Skip welcome guide">✕</button>
+      </div>
+      <div class="onboarding-steps">
+        <div class="onboarding-step">
+          <span class="onboarding-step-num" aria-hidden="true">1</span>
+          <div>
+            <div class="onboarding-step-title">Choose Your Sanctuary</div>
+            <div class="onboarding-step-desc">Explore 11 free illustrated rooms and save favorite moods in <strong>Rooms</strong>.</div>
+          </div>
+        </div>
+        <div class="onboarding-step">
+          <span class="onboarding-step-num" aria-hidden="true">2</span>
+          <div>
+            <div class="onboarding-step-title">Meet Your Companion</div>
+            <div class="onboarding-step-desc">Switch among 8 companions, interact, or start a Focus Mission in <strong>Companion</strong>.</div>
+          </div>
+        </div>
+        <div class="onboarding-step">
+          <span class="onboarding-step-num" aria-hidden="true">3</span>
+          <div>
+            <div class="onboarding-step-title">Focus Without Pressure</div>
+            <div class="onboarding-step-desc">Use Pomodoro, Deep Focus, Custom Timer, or Stopwatch — zero streak penalties.</div>
+          </div>
+        </div>
+        <div class="onboarding-step">
+          <span class="onboarding-step-num" aria-hidden="true">4</span>
+          <div>
+            <div class="onboarding-step-title">Layer Music &amp; Ambience</div>
+            <div class="onboarding-step-desc">Play Noctelle Originals, YouTube, or mix cozy soundscapes from the bottom dock.</div>
+          </div>
+        </div>
+      </div>
+      <div class="onboarding-actions">
+        <button id="btn-onboarding-skip" type="button" class="btn btn-tertiary btn-sm">Skip</button>
+        <button id="btn-onboarding-start" type="button" class="btn btn-primary btn-sm">Enter Sanctuary</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== POPOVER: AMBIENT SOUND MIXER ==================== -->
   <div id="popover-mixer" class="popover-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="mixer-modal-title">
     <div class="popover-panel">
@@ -795,6 +959,12 @@
           <button id="btn-mixer-clear" class="btn btn-tertiary btn-sm">Clear All</button>
           <button class="icon-btn" data-close-popover aria-label="Close ambient mixer">✕</button>
         </div>
+      </div>
+      <div id="soundscape-preset-bar" class="soundscape-presets-bar" role="group" aria-label="Soundscape presets">
+        <button type="button" class="soundscape-chip" data-soundscape="rainy-midnight">Rainy Midnight</button>
+        <button type="button" class="soundscape-chip" data-soundscape="cozy-hearth">Cozy Hearth</button>
+        <button type="button" class="soundscape-chip" data-soundscape="ocean-breeze">Ocean Breeze</button>
+        <button type="button" class="soundscape-chip" data-soundscape="quiet-sanctuary">Quiet Sanctuary</button>
       </div>
       <div id="mixer-grid" class="mixer-grid"></div>
     </div>
