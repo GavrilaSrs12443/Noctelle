@@ -5,7 +5,7 @@
 
   *Focus together. Rest together.*
 
-  A cozy virtual study sanctuary with animated companions, focus timers, ambient rooms, and mindful audio.
+  A cozy, local-first productivity sanctuary with animated companions, flexible focus timers, immersive rooms, and mindful audio.
 
   ![Version](https://img.shields.io/badge/Version-v0.9.1-C8C0FF?style=flat-square&labelColor=151528)
   ![Status](https://img.shields.io/badge/Status-In%20Development-F4D99A?style=flat-square&labelColor=151528)
@@ -19,7 +19,7 @@
 
 ## About Noctelle
 
-Noctelle is a cozy productivity web application that brings together a virtual study sanctuary, flexible focus timers, task management, animated companions, and curated music & ambience into one peaceful workspace.
+Noctelle is a cozy, local-first productivity web application that brings together a virtual study sanctuary, flexible focus timers, lightweight task management, animated companions, and curated music & ambience into one peaceful workspace.
 
 More than a simple Pomodoro timer, Noctelle is designed as a calm daily space where you can study, work, take intentional breaks, and see your progress unfold gently alongside a companion—without streak anxiety, guilt-based mechanics, or cluttered dashboards.
 
@@ -28,34 +28,33 @@ More than a simple Pomodoro timer, Noctelle is designed as a calm daily space wh
 ## Application Preview
 
 <div align="center">
-  <img src="assets/branding/application-preview.webp" alt="Noctelle Application Preview — Emerald Citadel with Polar Bear" width="100%" />
-  <sub><em>Emerald Citadel sanctuary with Polar Bear, Pomodoro focus timer, and ambient audio dock in Dark Mode.</em></sub>
+  <img src="assets/branding/application-preview.jpg" alt="Noctelle Application Preview — Emerald Citadel with Polar Bear" width="100%" />
+  <sub><em>Emerald Citadel sanctuary with Polar Bear, refined draggable Focus Timer, and 3-zone Audio Dock in Dark Midnight mode.</em></sub>
 </div>
 
 ---
 
 ## Why Noctelle?
 
-- **Focused, structured sessions** — Choose between Pomodoro, Deep Focus, Long Sessions, Custom Timers, or an open Stopwatch tailored to your rhythm.
-- **Clear task & mission flow** — Pin active tasks or set a multi-session Focus Mission so every minute has a clear direction.
-- **A warm, atmospheric study space** — Replace sterile productivity screens with 11 cozy illustrated rooms and gentle ambient effects.
+- **Focused, structured sessions** — Choose between Pomodoro, Deep Focus, Long Session, Custom Timer, or an open Stopwatch tailored to your rhythm.
+- **Low-friction task & mission flow** — Quickly add tasks with a single line, pick or clear an active task directly from the timer, or launch a multi-session Focus Mission.
+- **A warm, atmospheric study space** — Replace sterile productivity screens with 11 cozy illustrated rooms, subtle ambient effects, and saveable Sanctuary Presets.
 - **Companionship without pressure** — Your chosen companion rests beside you while you focus, wakes up when your session finishes, and roams playfully during breaks.
-- **Mindful breaks & entertainment** — Use Custom Personal/Break timers with optional automatic media pause to enjoy a podcast or video break and return smoothly to study.
-- **Gentle progress tracking** — Watch your focus time, bond levels, and milestones grow naturally through **My Journey** and **Statistics**.
+- **Mindful breaks & soundscapes** — Layer Noctelle Originals, local files, or YouTube with one-click Soundscape Presets and optional automatic media pause when timers end.
+- **Gentle progress tracking** — Watch your focus time, Bond Levels, and milestones grow naturally through **My Journey** and **Statistics**.
 
 ---
 
 ## Main Features
 
-- **Focus Timer & Custom Sessions** — Timestamp-accurate timer supporting Pomodoro, Deep Focus, Long Session, Custom Timer (with **Focus** or **Personal / Break** purpose), and Stopwatch. Survives tab backgrounding and page reloads.
-- **Focus Mission** — Set a mission name, target total focus duration, timer method, and lock one companion to stay with you until the mission is complete.
-- **Task Management** — Create, edit, filter, sort, prioritize, and pin tasks directly to your timer, automatically recording actual focus minutes and completed sessions.
-- **Room Library** — 11 free high-resolution sanctuary rooms across 5 categories (`Cozy`, `Fantasy`, `Nature`, `Celestial`, `Adventure`) with live preview, Apply, subtle atmospheric animations, and room lighting presets.
-- **Companion Sanctuary** — Choose from 8 animated companions, rename them, interact (`Pet`, `Play Together`, `Call`, `Rest Together`, `Greet`, `Use Toy`, `Give Treat`), and manage your **Owned Gear**.
+- **Focus Timer, Draggable Widget & Focus Mission** — Timestamp-accurate timer supporting Pomodoro, Deep Focus, Long Session, Custom Timer (**Focus** or **Personal / Break**), and Stopwatch. Features a clean method selector, conditional reset confirmation to protect active focus sessions, and a draggable desktop widget with grip affordance, safe viewport clamping, persistent position, double-click reset, and corner presets in Settings. Launch a **Focus Mission** with a target focus duration and locked companion right from the timer.
+- **Quick Task Management** — Lightweight **Quick Add Task** (single-line title entry with optional `+ Details` progressive disclosure for category, priority, target sessions, custom categories, and notes) plus a **Quick Task Selector** popover directly from the Focus Timer to pick, switch, or clear your active task without opening the full drawer.
+- **Room Library & Sanctuary Presets** — 11 free high-resolution sanctuary rooms across 5 categories (`Cozy`, `Fantasy`, `Nature`, `Celestial`, `Adventure`) with live preview, Apply, subtle atmospheric Canvas effects, 4 room lighting presets, and **Sanctuary Presets** to save, rename, apply, and delete your favorite room + lighting + companion + soundscape moods.
+- **Companion Sanctuary** — Organized into 3 clean tabs (**My Companion**, **Roster**, **Mission**). Choose from 8 animated companions, see your live Bond Level chip and status, rename your companion, and interact (`Pet`, `Play Together`, `Call`, `Rest Together`, `Greet`, `Use Toy`, `Give Treat`).
 - **My Journey** — Personal companion bond & memory log tracking individual **Bond Levels** (Lv. 1 *New Friend* to Lv. 6 *Forever Friend*), period metrics (`Today`, `This Week`, `This Month`, `All Time`), nearest milestone, and dated **Memory Collection**—all powered purely by your actual focus time together.
 - **Statistics & Milestones** — Weekly focus bar chart, category breakdown, gentle productivity milestones, and manageable **Recent Session History** with period filtering, *View All*, and confirmed individual deletion.
-- **Music Library & Ambient Mixer** — Unified single-source audio manager supporting **Noctelle Originals**, **Favorites**, **Local Music**, **YouTube** (official IFrame Player API), independent **Ambience** channels (`Rain`, `Fireplace`, `Ocean Waves`, `Night Forest`), independent **Master / Music / Ambience / SFX** volume controls, completion chime ducking, and **Pause Media When Timer Ends**.
-- **Appearance, Performance & Local Backup** — Independent **Dark** and **Light** UI themes, **Reduced Motion**, **Performance Mode**, browser & in-app completion notifications, and JSON backup export/import.
+- **3-Zone Audio Dock, Music Library & Soundscape Presets** — Balanced 3-zone Audio Dock (*Now Playing · Playback Controls · Audio Access*) with an integrated ultra-thin progress bar on tablet & mobile. Supports **Noctelle Originals**, **Favorites**, **Local Music**, **YouTube** (official IFrame Player API), independent **Ambience** channels (`Rain`, `Fireplace`, `Ocean Waves`, `Night Forest`), one-click **Soundscape Presets** (`Rainy Midnight`, `Cozy Hearth`, `Ocean Breeze`, `Quiet Sanctuary`), independent **Master / Music / Ambience / SFX** volume controls, completion chime ducking, and **Pause Media When Timer Ends**.
+- **Accessibility, Custom Dialogs & Personalization** — Independent **Dark Midnight** and **Light Lavender Dawn** themes, custom accessible confirmation dialogs (replacing native browser `confirm()` prompts), topmost-only `Escape` overlay coordination, modal focus trapping & restoration, conflict-free global keyboard shortcuts with a **Keyboard Shortcuts** reference in Settings, an optional **Welcome Guide** (replayable anytime), **Reduced Motion**, **Performance Mode**, multi-tab storage sync, and JSON backup export/import.
 
 ---
 
@@ -124,7 +123,7 @@ Switch freely between **11 free rooms** in the **Room Library** without interrup
 - **Nature** — *Forest Hideaway*, *Secret Conservatory*
 - **Adventure** — *Midnight Express*, *Underwater Sanctuary*
 
-Each room includes subtle, non-distracting ambient particle effects (such as drifting dust motes, candle flicker, fireflies, raindrops, or underwater bubbles), floor-accurate companion positioning, and four lighting presets (`Cozy Study`, `Midnight Dim`, `Clear Studio`, `Focus Aura`). Your **Dark** and **Light** UI themes stay independent of your chosen room.
+Each room includes subtle, non-distracting ambient particle effects (such as drifting dust motes, candle flicker, fireflies, raindrops, or underwater bubbles), floor-accurate companion positioning, four lighting presets (`Cozy Study`, `Midnight Dim`, `Clear Studio`, `Focus Aura`), and **Sanctuary Presets** so you can save and return to your favorite room, lighting, companion, and soundscape moods in one click. Your **Dark Midnight** and **Light Lavender Dawn** UI themes stay independent of your chosen room.
 
 ---
 
@@ -135,7 +134,7 @@ Noctelle uses a unified audio manager so only one primary music source plays at 
 - **Noctelle Originals** — Built-in lo-fi, ambient piano, and celestial tracks with cover artwork, seeking, shuffle, repeat, and **Favorites**.
 - **Local Music** — Load MP3, WAV, OGG, or M4A audio files directly from your device inside the browser.
 - **YouTube Integration** — Paste a YouTube video or playlist link to play study mixes, lectures, or long-form podcasts via the official YouTube IFrame Player API. *(Playback availability depends on each video owner's YouTube embedding permissions.)*
-- **Ambient Sound Mixer** — Independently mix **Rain**, **Fireplace**, **Ocean Waves**, and **Night Forest** alongside your music.
+- **Ambient Sound Mixer & Soundscape Presets** — Independently mix **Rain**, **Fireplace**, **Ocean Waves**, and **Night Forest**, or apply ready-to-use soundscapes (**Rainy Midnight**, **Cozy Hearth**, **Ocean Breeze**, **Quiet Sanctuary**).
 - **Mindful Session Controls** — Adjust **Master**, **Music**, **Ambience**, and **Sound Effects** channels independently, and optionally enable **Pause Media When Timer Ends** to automatically pause music or YouTube when a focus or break timer finishes.
 
 ---
@@ -143,8 +142,8 @@ Noctelle uses a unified audio manager so only one primary music source plays at 
 ## Technology & Tools
 
 ### Application Runtime
-- **Languages:** HTML5, CSS3, Vanilla JavaScript (ES Modules — no heavy frontend frameworks)
-- **Browser APIs:** HTML5 Canvas 2D API (sprite rendering, room ambient effects, statistics charts), HTMLAudioElement, LocalStorage API, Fullscreen API, Web Notifications API, `requestAnimationFrame`
+- **Languages:** HTML5, CSS3, Vanilla JavaScript (ES Modules — zero frontend frameworks or build tools)
+- **Browser APIs:** HTML5 Canvas 2D API (sprite rendering, room ambient effects, statistics charts), Web Audio API (ambience makeup-gain bus & soft limiter), HTMLAudioElement, LocalStorage API (with multi-tab `storage` sync & corrupt-payload recovery), Page Visibility API (pauses background `requestAnimationFrame` loops), Fullscreen API, Web Notifications API
 - **External Media API:** Official YouTube IFrame Player API
 - **Typography:** Google Fonts (*Outfit* & *Plus Jakarta Sans*)
 
@@ -169,8 +168,9 @@ Then open `http://localhost:4173/` in your browser.
 
 ## Privacy & Data Storage
 
-- All user data—including tasks, focus session history, My Journey progress, companion name, owned gear, selected room, theme, and audio preferences—is stored locally in your browser's `localStorage`.
+- All user data—including tasks, focus session history, My Journey progress, Sanctuary Presets, companion name, selected room, timer widget position, theme, and audio preferences—is stored locally in your browser's `localStorage`.
 - Noctelle does not require an account, login, or backend database.
+- Legacy fields (such as inactive Stardust and equipment keys) remain untouched in `localStorage` to preserve backward compatibility with older backups.
 - You can export a full JSON snapshot of your data or restore a previous backup anytime under **Settings → Local Backup & Data**.
 - Loading YouTube videos or Google Fonts connects directly to those respective third-party services according to their policies.
 
@@ -182,14 +182,9 @@ Then open `http://localhost:4173/` in your browser.
 - **Update Name:** *The Stability Update*
 - **Development Status:** `In Development`
 
-> Noctelle is currently in active development. Desktop and laptop browsers are the primary target platforms, with secondary tablet compatibility and basic smartphone support.
+> Noctelle is currently in active development. Desktop and laptop browsers are the primary target platforms, with responsive tablet and smartphone support.
 
-**Highlights in `v0.9.1` (*The Stability Update*):**
-- Balanced Ambience loudness against Music using a native Web Audio API makeup-gain bus with a protective soft limiter while preserving original audio files and seamless looping.
-- Refactored the Focus Session mode selector into a top-level floating dropdown on desktop/tablet and a compact bottom sheet on smartphones & short landscape screens, preventing parent clipping, layout shift, and UI overlap.
-- Improved responsive layout rules across desktop, laptop, tablet portrait/landscape, and basic smartphone portrait/landscape viewports.
-
-See [CHANGELOG.md](CHANGELOG.md) for full version notes.
+See [CHANGELOG.md](CHANGELOG.md) for the full `[Unreleased]` refinement notes and release history.
 
 ---
 
